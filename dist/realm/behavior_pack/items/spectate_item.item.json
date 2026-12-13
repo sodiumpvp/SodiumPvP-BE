@@ -1,0 +1,25 @@
+{
+  "format_version": "1.20.10",
+  "minecraft:item": {
+    "description": {
+      "identifier": "sodium:spectate_item",
+      "menu_category": {
+        "category": "equipment",
+        "group": "item.sodium_menu"
+      }
+    },
+    "components": {
+      "minecraft:icon": {
+        "texture": "spectate_eye"
+      },
+      "minecraft:display_name": {
+        "value": "👁 Spectate"
+      },
+      "minecraft:max_stack_size": 1,
+      "minecraft:hand_equipped": true,
+      "minecraft:creative_menu": {
+        "category": "items"
+      }
+    }
+  }
+}

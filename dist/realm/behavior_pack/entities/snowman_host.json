@@ -1,0 +1,43 @@
+{
+ "format_version": "1.21.0",
+ "minecraft:entity": {
+  "description": {
+   "identifier": "sodium:snowman_host",
+   "spawn_category": "creature",
+   "is_spawnable": false,
+   "is_summonable": true,
+   "initial_state": "default"
+  },
+  "components": {
+   "minecraft:type_family": {
+    "family": [
+     "snow,golem",
+     "snowman",
+     "sodium"
+    ]
+   },
+   "minecraft:health": {
+    "value": 1,
+    "max": 1
+   },
+   "minecraft:physics": {},
+   "minecraft:collision_box": {
+    "width": 0.6,
+    "height": 1.9
+   },
+   "minecraft:interact": {
+    "interactions": [
+     {
+      "interact_text": "action.interact.sodium_snowman",
+      "spawn_item": "minecraft:snowball",
+      "use_item": true
+     }
+    ]
+   },
+   "minecraft:loot": {
+    "table": "loot_tables/entities/snowman.json"
+   }
+  },
+  "events": {}
+ }
+}

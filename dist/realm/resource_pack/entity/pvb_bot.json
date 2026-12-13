@@ -1,0 +1,32 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "sodium:pvb_bot",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/entity/pvb_bot"
+      },
+      "geometry": {
+        "default": "geometry.zombie.v1.8"
+      },
+      "animations": {
+        "walk": "animation.zombie.walk",
+        "attack": "animation.zombie.attack"
+      },
+      "scripts": {
+        "animate": [
+          "walk"
+        ]
+      },
+      "render_controllers": [
+        "controller.render.zombie"
+      ],
+      "spawn_egg": {
+        "texture": "spawn_egg_zombie"
+      }
+    }
+  }
+}

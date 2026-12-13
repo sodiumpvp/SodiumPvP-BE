@@ -19,6 +19,14 @@ function tell(p,m){ try{ p.sendMessage(PREFIX+m); }catch(e){} }
 function safe(fn){ try{ return fn(); }catch(e){ return undefined; } }
 
 // ---------- player data (world dynamic properties) ----------
+const inPvB=new Map();
+const KILL_MSGS=["\u2603 Frostbitten!","\U0001f36c Candy-crushed!","\u2744 Put on ice!","\U0001f384 Sent to the North Pole!","\U0001f99c Reindeer-dashed!","\U0001f36d Lollipop'd!"];
+function pickMsg(){ return KILL_MSGS[Math.floor(Math.random()*KILL_MSGS.length)]; }
+function cdays(){ const n=new Date(); const t=new Date(n.getFullYear(),11,25); t.setHours(0,0,0,0); const today=new Date(n.getFullYear(),n.getMonth(),n.getDate()); if(today.getTime()===t.getTime()) return 0; let diff=Math.round((t-today)/86400000); if(diff<0){ const t2=new Date(n.getFullYear()+1,11,25); diff=Math.round((t2-today)/86400000); } return diff; }
+function stg(p){ try{ return (loadData(p).settings)||{}; }catch(e){ return {}; } }
+function snd(p,name){ if(stg(p).sounds===false) return; safe(()=>cmd(p,"playsound "+name+" @s")); }
+function burstAt(dim,loc){ for(const id of ["minecraft:basic_smoke_particle","minecraft:endrod","minecraft:basic_bubble_particle"]){ try{ dim.spawnParticle(id,loc); return; }catch(e){} } }
+function burst(p){ if(stg(p).particles===false) return; try{ burstAt(p.dimension,p.location); }catch(e){} }
 function defaultData(){ return { wins:0, losses:0, kills:0, deaths:0, streak:0, bestStreak:0, kits:{}, settings:{sidebar:true,titles:true,particles:true,sounds:true,autoRequeue:false}, layouts:{}, history:[] }; }
 function loadData(p){
   const raw=safe(()=>world.getDynamicProperty("sp_"+p.name));
@@ -92,7 +100,7 @@ function giveLobbyHotbar(p){
   const inv=p.getComponent("inventory").container; inv.clearAll();
   const eq=p.getComponent("equippable");
   for(const s of ["Head","Chest","Legs","Feet"]) safe(()=>eq.setEquipment(s, undefined));
-  const items=["sodium:unranked_duels","sodium:ranked_duels","sodium:ffa","sodium:filler_pane","sodium:rankings","sodium:filler_pane","sodium:settings_menu","sodium:filler_pane","sodium:edit_kit_layouts"];
+  const items=["sodium:unranked_duels","sodium:ranked_duels","sodium:ffa","sodium:pvb","sodium:rankings","sodium:filler_pane","sodium:settings_menu","sodium:filler_pane","sodium:edit_kit_layouts"];
   items.forEach((id,i)=>{ try{ inv.setItem(i,new ItemStack(id)); }catch(e){} });
   cmd(p,"clear @s minecraft:bow"); // n/a harmless
 }
@@ -115,7 +123,7 @@ function joinQueue(p,mode,kit,size){
   const key=queueKey(mode,kit,size);
   if(!queues.has(key)) queues.set(key,[]);
   queues.get(key).push(p.name);
-  tell(p,`In queue: §e${mode} §7· §e${kit} §7· §e${size}v${size} §7(${queues.get(key).length} waiting)`);
+  tell(p,`In queue: §e${mode} §7· §e${kit} §7· §e${size}v${size} §7(${queues.get(key).length} waiting)`); snd(p,"note.pling");
   try{ p.getComponent("inventory").container.setItem(8,new ItemStack("sodium:queue_leave")); }catch(e){}
 }
 function tryMatchmake(){
@@ -145,8 +153,8 @@ function startMatch(players,mode,kit,size){
     const d=loadData(p);
     giveKit(p,kit,d.layouts[kit]||"default");
     tell(p,`§aMatch start! §f${mode} · ${kit} · ${size}v${size} · ${arena}`);
-    cmd(p,"title @s title §6❄ SodiumPvP");
-    cmd(p,"title @s subtitle §f"+mode+" "+kit);
+    if(stg(p).titles!==false){ cmd(p,"title @s title §6❄ SodiumPvP"); cmd(p,"title @s subtitle §f"+mode+" "+kit); }
+    snd(p,"note.pling");
   });
   world.sendMessage(PREFIX+`§e${players.map(x=>x.name).join(" §7vs §e")} §7— §f${kit} ${size}v${size} (${arena})`);
 }
@@ -165,11 +173,13 @@ function endMatch(m,winningTeam,reason){
       }
       if(p){ applyNameTag(p);
         const won=ti===winningTeam;
-        cmd(p,`title @s title ${won?"§a🏆 Victory!":"§c💔 Defeat"}`);
+        if(stg(p).titles!==false) cmd(p,`title @s title ${won?"§a🏆 Victory!":"§c💔 Defeat"}`);
+        snd(p, won?"random.levelup":"note.bass");
+        if(won&&ranked){ burst(p); snd(p,"firework.large_blast"); for(let fi=0;fi<3;fi++) system.runTimeout(()=>{ safe(()=>p.dimension.runCommand(`summon firework_rocket ${p.location.x} ${p.location.y+2} ${p.location.z}`)); }, fi*12); }
         tell(p, won?`§aYou won the ${m.kit} match! ${reason||""}`:`§cYou lost. ${reason||""} Better luck next time!`);
         const inv=p.getComponent("inventory").container;
         try{ inv.setItem(0,new ItemStack("sodium:rematch")); inv.setItem(1,new ItemStack("sodium:spectate_item")); }catch(e){}
-        system.runTimeout(()=>{ if(!inMatch.has(p.name)) toLobby(p); }, 100);
+        system.runTimeout(()=>{ if(!inMatch.has(p.name)){ toLobby(p); if(stg(p).autoRequeue) joinQueue(p,m.mode,m.kit,m.size); } }, 100);
       }
     });
   });
@@ -183,12 +193,13 @@ function forfeit(p){
   endMatch(m, 1-ti, "(forfeit)");
 }
 function playerDied(p, killer){
+  if(inPvB.has(p.name)){ const d=loadData(p); d.deaths=(d.deaths||0)+1; saveData(p,d); endPvB(p,"lose"); return; }
   const id=inMatch.get(p.name);
   if(id && matches.has(id)){
     const m=matches.get(id); m.alive.delete(p.name);
     { const dd=loadData(p); dd.deaths=(dd.deaths||0)+1; saveData(p,dd);
       if(killer){ const kd=loadData(killer); kd.kills=(kd.kills||0)+1; saveData(killer,kd); applyNameTag(killer); } }
-    if(killer) world.sendMessage(PREFIX+`§f${killer.name} §7⚔ §c${p.name}`);
+    if(killer){ world.sendMessage(PREFIX+`§f${killer.name} §7⚔ §c${p.name} §e${pickMsg()}`); burst(killer); }
     const t0alive=m.teams[0].filter(n=>m.alive.has(n)).length;
     const t1alive=m.teams[1].filter(n=>m.alive.has(n)).length;
     if(t0alive===0||t1alive===0) endMatch(m, t0alive>0?0:1, "");
@@ -198,7 +209,7 @@ function playerDied(p, killer){
     const kit=inFFA.get(p.name);
     const d=loadData(p); const r=kitRec(d,kit); r.l++; d.losses++; d.deaths=(d.deaths||0)+1; saveData(p,d);
     if(killer){ const kd=loadData(killer); const kr=kitRec(kd,kit); kr.w++; kr.streak++; kd.wins++; kd.kills=(kd.kills||0)+1; saveData(killer,kd); applyNameTag(killer);
-      world.sendMessage(PREFIX+`§f${killer.name} §7⚔ §c${p.name} §7(${kit} FFA)`); }
+      world.sendMessage(PREFIX+`§f${killer.name} §7⚔ §c${p.name} §7(${kit} FFA) §e${pickMsg()}`); burst(killer); }
     inFFA.delete(p.name);
     system.runTimeout(()=>{ if(!inFFA.has(p.name)&&!inMatch.has(p.name)) toLobby(p); }, 60);
   }
@@ -211,6 +222,68 @@ function joinFFA(p,kit){
   try{ p.setGameMode(GameMode.survival); }catch(e){}
   giveKit(p,kit,d.layouts[kit]||"default"); inFFA.set(p.name,kit);
   tell(p,`§aFFA joined: §f${kit} §7— last one standing wins points. Use Forfeit (slot 9) to leave.`);
+}
+
+// ---------- PvB: player vs Christmas bots (custom skin + name above head) ----------
+const PVB_BOT_NAMES=["Frosty","Noel","Blitzen","Ginger","Holly","Candy","Tinsel","Rudolph"];
+const PVB_DIFF={
+ Easy:{label:"Easy",desc:"Barehanded-ish bot, wooden sword. Warm-up.",armor:null,weapon:"minecraft:wooden_sword",ench:null,speed:0,strength:0,health:0},
+ Normal:{label:"Normal",desc:"Iron armor + iron sword.",armor:"iron",weapon:"minecraft:iron_sword",ench:null,speed:0,strength:0,health:0},
+ Hard:{label:"Hard",desc:"Diamond armor/sword, speed. For grinders.",armor:"diamond",weapon:"minecraft:diamond_sword",ench:{Sharpness:3},speed:1,strength:0,health:2},
+ Insane:{label:"Insane",desc:"Netherite EVERYTHING, speed II + strength. Good luck.",armor:"netherite",weapon:"minecraft:netherite_sword",ench:{Sharpness:5},speed:2,strength:1,health:4}};
+function pvbEquip(bot,diffName,wave){
+  const cfg=PVB_DIFF[diffName]; let mat=cfg.armor;
+  if(!mat&&wave>=6) mat="chainmail"; if(mat==="iron"&&wave>=6) mat="diamond"; if(mat==="diamond"&&diffName==="Hard"&&wave>=10) mat="netherite";
+  const eq=bot.getComponent("minecraft:equipment"); if(!eq) return;
+  safe(()=>eq.setEquipment("Mainhand", enchant(new ItemStack(cfg.weapon), cfg.ench)));
+  if(mat){ const pe={Protection: diffName==="Insane"?4:(diffName==="Hard"?3:2)};
+    safe(()=>eq.setEquipment("Head", enchant(new ItemStack("minecraft:"+mat+"_helmet"), pe)));
+    safe(()=>eq.setEquipment("Chest", enchant(new ItemStack("minecraft:"+mat+"_chestplate"), pe)));
+    safe(()=>eq.setEquipment("Legs", enchant(new ItemStack("minecraft:"+mat+"_leggings"), pe)));
+    safe(()=>eq.setEquipment("Feet", enchant(new ItemStack("minecraft:"+mat+"_boots"), pe))); }
+  if(cfg.speed>0) safe(()=>bot.addEffect("speed",99999,{amplifier:cfg.speed}));
+  if(cfg.strength>0) safe(()=>bot.addEffect("strength",99999,{amplifier:cfg.strength}));
+  if(cfg.health>0) safe(()=>bot.addEffect("health_boost",99999,{amplifier:cfg.health}));
+}
+function spawnPvBBot(p){
+  const s=inPvB.get(p.name); if(!s) return;
+  const spot=ARENA_SPOTS["Gingerbread Village"];
+  let bot=null;
+  for(let tries=0;tries<3&&!bot;tries++){ try{ bot=p.dimension.spawnEntity("sodium:pvb_bot",{x:spot.b.x+(Math.random()*8-4),y:spot.b.y+1,z:spot.b.z+(Math.random()*8-4)}); }catch(e){} }
+  if(!bot){ tell(p,"§cPvB bot failed to spawn — try again in a second."); return; }
+  s.botId=bot.id; s.botName=PVB_BOT_NAMES[Math.floor(Math.random()*PVB_BOT_NAMES.length)];
+  try{ bot.nameTag="§6❄ "+s.botName+" §7["+s.diff+"] §eWave "+s.wave; }catch(e){}
+  pvbEquip(bot,s.diff,s.wave);
+  tell(p,"§6❄ Wave "+s.wave+" — §e"+s.botName+" §7("+s.diff+") spawned! Kills: "+s.kills);
+}
+function startPvB(p,diff,kit){
+  leaveQueue(p.name,false); inFFA.delete(p.name);
+  const spot=ARENA_SPOTS["Gingerbread Village"];
+  cmd(p,`tp @s ${spot.a.x} ${spot.a.y} ${spot.a.z}`);
+  try{ p.setGameMode(GameMode.survival); }catch(e){}
+  const d=loadData(p); giveKit(p,kit,d.layouts[kit]||"default");
+  inPvB.set(p.name,{diff:diff,kit:kit,kills:0,wave:1,botId:null,botName:""});
+  tell(p,`§aPvB started: §f${diff} §7· §f${kit} §7— survive the bot waves! Slot 9 (Forfeit) quits.`);
+  snd(p,"note.pling"); spawnPvBBot(p);
+}
+function endPvB(p,reason){
+  const s=inPvB.get(p.name); if(!s) return; inPvB.delete(p.name);
+  if(s.botId){ try{ const b=p.dimension.getEntity(s.botId); if(b) b.remove(); }catch(e){} }
+  tell(p,"§6❄ PvB over ("+s.diff+" · "+s.kit+") — §f"+s.kills+" bot kills §7· reached wave "+s.wave+".");
+  snd(p,"note.bass");
+  if(reason==="lose") system.runTimeout(()=>toLobby(p),40); else toLobby(p);
+}
+async function pvbMenu(p){
+  if(inMatch.has(p.name)){ tell(p,"Finish your match first."); return; }
+  const order=["Easy","Normal","Hard","Insane"];
+  const df=new ActionFormData().title("❄ PvB Practice").body(SNOW_HDR+"§7Player vs Bots — pick your difficulty:");
+  for(const dn of order) df.button(PVB_DIFF[dn].label+"\n§7"+PVB_DIFF[dn].desc, UI+"icon_kits.png");
+  const dr=await df.show(p); if(dr.canceled) return;
+  const diff=order[dr.selection];
+  const kf=new ActionFormData().title("PvB · "+diff).body(SNOW_HDR+"§7Pick your kit:");
+  for(const k of KIT_NAMES) kf.button(k, UI+"icon_kits.png");
+  const kr=await kf.show(p); if(kr.canceled) return;
+  startPvB(p,diff,KIT_NAMES[kr.selection]);
 }
 
 const UI="textures/ui/sodium/"; const SNOW_HDR="§f❄═══ 🍬 §6§lSODIUMPVP §f🍬 ═══❄§r\n"; // custom Christmas UI textures (RP textures/ui/sodium)
@@ -280,10 +353,11 @@ function handleItem(p,item){
     case "sodium:unranked_duels": duelMenu(p,"Unranked"); break;
     case "sodium:ranked_duels": duelMenu(p,"Ranked"); break;
     case "sodium:ffa": ffaMenu(p); break;
+    case "sodium:pvb": pvbMenu(p); break;
     case "sodium:rankings": rankingsMenu(p); break;
     case "sodium:settings_menu": settingsMenu(p); break;
     case "sodium:edit_kit_layouts": layoutMenu(p); break;
-    case "sodium:forfeit": if(inFFA.has(p.name)){ const d=loadData(p); const r=kitRec(d,inFFA.get(p.name)); r.l++; saveData(p,d); } forfeit(p); if(inFFA.has(p.name)) toLobby(p); break;
+    case "sodium:forfeit": if(inPvB.has(p.name)){ endPvB(p,"quit"); break; } if(inFFA.has(p.name)){ const d=loadData(p); const r=kitRec(d,inFFA.get(p.name)); r.l++; saveData(p,d); } forfeit(p); if(inFFA.has(p.name)) toLobby(p); break;
     case "sodium:queue_leave": leaveQueue(p.name); if(!inMatch.has(p.name)&&!inFFA.has(p.name)) giveLobbyHotbar(p); break;
     case "sodium:rematch": tell(p,"Rematch: rejoin a queue from the lobby hotbar — your kit layout is saved."); system.runTimeout(()=>toLobby(p),20); break;
     case "sodium:spectate_item": tell(p,"Spectating: roam in spectator-friendly adventure mode. Slot 9 (Forfeit) returns you to the lobby."); try{p.setGameMode(GameMode.adventure);}catch(e){} break;
@@ -317,6 +391,7 @@ function sbSet(p,d){
     ["§fIn Queue §7- §e"+qn,10],
     ["§fFFA §7- §e"+inFFA.size,9],
     ["§6Owner §7- §fFlyChoppa127",4],
+    ["§d⏳ §fChristmas §7- §e"+(cdays()===0?"\U0001f384 TODAY!":cdays()+"d"),3],
     ["§a🎄 Merry Christmas!",1]];
   // create objective once (display name = logo title), then set this player's scores + display
   safe(()=>world.scoreboard.addObjective(obj, SB_HEADER));
@@ -409,7 +484,12 @@ world.afterEvents.itemUse.subscribe(e=>{
   if(item.typeId.startsWith("sodium:")){ handleItem(p,item); }
 });
 world.afterEvents.entityDie.subscribe(e=>{
-  if(!e.deadEntity || e.deadEntity.typeId!=="minecraft:player") return;
+  const dead=e.deadEntity; if(!dead) return;
+  for(const [pname,s] of inPvB){ if(s.botId===dead.id){ const p=playerByName(pname); s.kills++; s.wave++;
+    if(p){ const d=loadData(p); d.kills=(d.kills||0)+1; const r=kitRec(d,s.kit); r.w++; saveData(p,d); burst(p); snd(p,"note.pling");
+      tell(p,"\u2603 "+s.botName+" melted! "+pickMsg()+" Kills: "+s.kills+" \u2014 next wave incoming..."); }
+    s.botId=null; system.runTimeout(()=>spawnPvBBot(p),40); return; } }
+  if(dead.typeId!=="minecraft:player") return;
   const killer=(e.damageSource && e.damageSource.damagingEntity && e.damageSource.damagingEntity.typeId==="minecraft:player")?e.damageSource.damagingEntity:null;
   playerDied(e.deadEntity, killer);
 });
@@ -432,6 +512,7 @@ system.runInterval(()=>{
   const cfg=adminConfig();
   for(const p of world.getPlayers()){
     if(frozen.has(p.name)){ try{ p.teleport(p.location); }catch(e){} cmd(p,"effect @s slowness 2 255 true"); }
+    { const ll=p.location, dl=Math.sqrt(Math.pow(ll.x-LOBBY_SPOT.x,2)+Math.pow(ll.z-LOBBY_SPOT.z,2)); if(dl<110&&stg(p).particles!==false){ for(let si=0;si<3;si++) burstAt(p.dimension,{x:ll.x+Math.random()*18-9,y:ll.y+9,z:ll.z+Math.random()*18-9}); } }
     if(inFFA.has(p.name)){
       const s=ARENA_SPOTS["North Pole"]; const loc=p.location;
       const dx=loc.x-s.x, dz=loc.z-s.z; const dist=Math.sqrt(dx*dx+dz*dz);

@@ -1,0 +1,28 @@
+{
+  "format_version": "1.21.0",
+  "minecraft:block": {
+    "description": {
+      "identifier": "sodium:frosted_glass",
+      "menu_category": {
+        "category": "construction",
+        "group": "item.sodium_decor"
+      }
+    },
+    "components": {
+      "minecraft:material_instances": {
+        "*": {
+          "texture": "frosted_glass",
+          "render_method": "opaque"
+        }
+      },
+      "minecraft:loot": {
+        "table": "loot_tables/blocks/frosted_glass.json"
+      },
+      "minecraft:destructible_by_mining": {
+        "seconds_to_destroy": 1.2,
+        "items_tier": 0
+      },
+      "minecraft:light_emission": 0
+    }
+  }
+}

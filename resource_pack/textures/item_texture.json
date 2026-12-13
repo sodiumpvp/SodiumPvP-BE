@@ -33,6 +33,9 @@
     },
     "queue_leave": {
       "textures": "textures/items/queue_leave"
+    },
+    "pvb": {
+      "textures": "textures/items/pvb"
     }
   }
 }

@@ -1,0 +1,25 @@
+{
+  "format_version": "1.20.10",
+  "minecraft:item": {
+    "description": {
+      "identifier": "sodium:pvb",
+      "menu_category": {
+        "category": "equipment",
+        "group": "item.sodium_menu"
+      }
+    },
+    "components": {
+      "minecraft:icon": {
+        "texture": "pvb"
+      },
+      "minecraft:display_name": {
+        "value": "\u2694 FFA"
+      },
+      "minecraft:max_stack_size": 1,
+      "minecraft:hand_equipped": true,
+      "minecraft:creative_menu": {
+        "category": "items"
+      }
+    }
+  }
+}

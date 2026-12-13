@@ -1,0 +1,545 @@
+// SodiumPvP-BE main script. Created by Lemon Code on behalf of SodiumPvP. Target Minecraft 26.70.
+// Players use HOTBAR ITEMS for everything. Staff use the single /sodium (chat "!sodium") Admin UI.
+import { world, system, ItemStack, GameMode, EnchantmentType } from "@minecraft/server";
+import { ActionFormData, ModalFormData, MessageFormData } from "@minecraft/server-ui";
+import { KITS, KIT_NAMES, ARENAS, TIERS, tierForPoints } from "./kits.js";
+import { buildLobby, buildArena, ARENA_SPOTS, LOBBY_SPOT } from "./arenas.js";
+
+const PREFIX="§6❄ SodiumPvP §7| §f";
+const queues=new Map();        // key -> [playerName]
+const matches=new Map();       // matchId -> match
+const inMatch=new Map();       // playerName -> matchId
+const inFFA=new Map();         // playerName -> kitName
+const frozen=new Set();        // admin-frozen names
+let matchSeq=0, tick=0;
+
+function cmd(p,c){ try{ p.runCommand(c); }catch(e){} }
+function dimCmd(c){ try{ world.getDimension("overworld").runCommand(c); }catch(e){} }
+function tell(p,m){ try{ p.sendMessage(PREFIX+m); }catch(e){} }
+function safe(fn){ try{ return fn(); }catch(e){ return undefined; } }
+
+// ---------- player data (world dynamic properties) ----------
+const inPvB=new Map();
+const KILL_MSGS=["\u2603 Frostbitten!","\U0001f36c Candy-crushed!","\u2744 Put on ice!","\U0001f384 Sent to the North Pole!","\U0001f99c Reindeer-dashed!","\U0001f36d Lollipop'd!"];
+function pickMsg(){ return KILL_MSGS[Math.floor(Math.random()*KILL_MSGS.length)]; }
+function cdays(){ const n=new Date(); const t=new Date(n.getFullYear(),11,25); t.setHours(0,0,0,0); const today=new Date(n.getFullYear(),n.getMonth(),n.getDate()); if(today.getTime()===t.getTime()) return 0; let diff=Math.round((t-today)/86400000); if(diff<0){ const t2=new Date(n.getFullYear()+1,11,25); diff=Math.round((t2-today)/86400000); } return diff; }
+function stg(p){ try{ return (loadData(p).settings)||{}; }catch(e){ return {}; } }
+function snd(p,name){ if(stg(p).sounds===false) return; safe(()=>cmd(p,"playsound "+name+" @s")); }
+function burstAt(dim,loc){ for(const id of ["minecraft:basic_smoke_particle","minecraft:endrod","minecraft:basic_bubble_particle"]){ try{ dim.spawnParticle(id,loc); return; }catch(e){} } }
+function burst(p){ if(stg(p).particles===false) return; try{ burstAt(p.dimension,p.location); }catch(e){} }
+function defaultData(){ return { wins:0, losses:0, kills:0, deaths:0, streak:0, bestStreak:0, kits:{}, settings:{sidebar:true,titles:true,particles:true,sounds:true,autoRequeue:false}, layouts:{}, history:[] }; }
+function loadData(p){
+  const raw=safe(()=>world.getDynamicProperty("sp_"+p.name));
+  if(!raw) return defaultData();
+  try{ return Object.assign(defaultData(), JSON.parse(raw)); }catch(e){ return defaultData(); }
+}
+function saveData(p,d){ safe(()=>world.setDynamicProperty("sp_"+p.name, JSON.stringify(d))); }
+function kitRec(d,kit){ if(!d.kits[kit]) d.kits[kit]={w:0,l:0,streak:0}; return d.kits[kit]; }
+function pointsOf(d,kit){ const r=kitRec(d,kit); return Math.max(0, r.w*12 - r.l*5 + r.streak*3); }
+function overallPoints(d){ return KIT_NAMES.reduce((s,k)=>s+pointsOf(d,k),0); }
+function overallTier(d){ return tierForPoints(overallPoints(d)); }
+function allPlayersData(){
+  const out=[]; const ids=safe(()=>world.getDynamicPropertyIds())||[];
+  for(const id of ids){ if(!id.startsWith("sp_")) continue;
+    try{ out.push({name:id.slice(3), data:JSON.parse(world.getDynamicProperty(id))}); }catch(e){} }
+  return out;
+}
+
+// ---------- rank prefix by name ----------
+function rankPrefix(p){ const d=loadData(p); return "§7[§6"+overallTier(d)+"§7] §f"; }
+function applyNameTag(p){ safe(()=>{ p.nameTag=rankPrefix(p)+p.name; }); }
+
+// ---------- inventory helpers ----------
+function enchant(stack, ench){
+  if(!ench) return stack;
+  const comp=safe(()=>stack.getComponent("minecraft:enchantable")); if(!comp) return stack;
+  for(const [type,level] of Object.entries(ench)){
+    try{ comp.addEnchantment({type: EnchantmentType[type.replace(" ","")]||safe(()=>EnchantmentType[type]), level}); }catch(e){}
+    // Fallback by name lookup where available
+    try{ const t=safe(()=>globalThis.__et); }catch(e){}
+  }
+  return stack;
+}
+function makeStack(e){
+  if(e.pot) return null; // potions delivered by command (correct splash type)
+  const s=new ItemStack(e.id, Math.min(e.count||1,64));
+  return enchant(s,e.ench);
+}
+function giveKit(p, kitName, layout){
+  const kit=KITS[kitName]; if(!kit) return;
+  const inv=p.getComponent("inventory").container;
+  inv.clearAll();
+  const equ=p.getComponent("equippable");
+  const mat=kit.armor||"diamond";
+  const armorMap=[[ "Head", mat+"_helmet"],["Chest", mat+"_chestplate"],["Legs", mat+"_leggings"],["Feet", mat+"_boots"]];
+  for(const [slot,pid] of armorMap){ try{ const st=enchant(new ItemStack("minecraft:"+pid), kit.armorEnch); equ.setEquipment(slot, st); }catch(e){} }
+  if(kit.offhand){ try{ equ.setEquipment("Offhand", makeStack(kit.offhand)); }catch(e){} }
+  // Order items: layout preset reorders the hotbar (saved loadout = slot organization only)
+  let list=[...kit.items];
+  const order={weapon:0,pearl:1,food:2,pot:3,other:4};
+  if(layout==="consumables"){ order.food=0; order.pot=1; order.pearl=2; order.weapon=3; }
+  if(layout==="pearl"){ order.pearl=0; order.weapon=1; order.food=2; }
+  if(layout==="pots"){ order.pot=0; order.weapon=1; order.pearl=2; order.food=3; }
+  list.sort((a,b)=>(order[a.cat||"other"]??4)-(order[b.cat||"other"]??4));
+  let slot=0;
+  for(const e of list){
+    if(e.pot){ cmd(p,`give @s minecraft:splash_potion ${Math.min(e.count||1,64)} 1 [minecraft:potion_contents={potion="${e.pot}"}]`);
+      if((e.count||1)>64) cmd(p,`give @s minecraft:splash_potion ${e.count-64} 1 [minecraft:potion_contents={potion="${e.pot}"}]`);
+      continue; }
+    let remaining=e.count||1;
+    while(remaining>0){ const n=Math.min(remaining,64);
+      const st=new ItemStack(e.id,n); enchant(st,e.ench);
+      if(slot>=36){ try{ inv.addItem(st); }catch(err){} } else { try{ inv.setItem(slot,st); }catch(err){ try{ inv.addItem(st);}catch(e2){} } }
+      slot++; remaining-=n; }
+  }
+  safe(()=>inv.setItem(8, new ItemStack("sodium:forfeit")));
+}
+
+// ---------- lobby hotbar (slots 1-9 professionally spaced, duels first) ----------
+function giveLobbyHotbar(p){
+  const inv=p.getComponent("inventory").container; inv.clearAll();
+  const eq=p.getComponent("equippable");
+  for(const s of ["Head","Chest","Legs","Feet"]) safe(()=>eq.setEquipment(s, undefined));
+  const items=["sodium:unranked_duels","sodium:ranked_duels","sodium:ffa","sodium:pvb","sodium:rankings","sodium:filler_pane","sodium:settings_menu","sodium:filler_pane","sodium:edit_kit_layouts"];
+  items.forEach((id,i)=>{ try{ inv.setItem(i,new ItemStack(id)); }catch(e){} });
+  cmd(p,"clear @s minecraft:bow"); // n/a harmless
+}
+function toLobby(p){
+  inMatch.delete(p.name); inFFA.delete(p.name); leaveQueue(p.name,false);
+  cmd(p,`tp @s ${LOBBY_SPOT.x} ${LOBBY_SPOT.y} ${LOBBY_SPOT.z}`);
+  try{ p.setGameMode(GameMode.adventure); }catch(e){}
+  giveLobbyHotbar(p); applyNameTag(p);
+}
+
+// ---------- queues & matches ----------
+function playerByName(n){ return world.getPlayers().find(p=>p.name===n); }
+function leaveQueue(name,notify=true){
+  for(const [k,q] of queues){ const i=q.indexOf(name); if(i>=0){ q.splice(i,1); if(notify){ const p=playerByName(name); if(p) tell(p,"Left the queue."); } } }
+}
+function queueKey(mode,kit,size){ return mode+":"+kit+":"+size; }
+function joinQueue(p,mode,kit,size){
+  leaveQueue(p.name,false);
+  if(inMatch.has(p.name)){ tell(p,"Finish your match first."); return; }
+  const key=queueKey(mode,kit,size);
+  if(!queues.has(key)) queues.set(key,[]);
+  queues.get(key).push(p.name);
+  tell(p,`In queue: §e${mode} §7· §e${kit} §7· §e${size}v${size} §7(${queues.get(key).length} waiting)`); snd(p,"note.pling");
+  try{ p.getComponent("inventory").container.setItem(8,new ItemStack("sodium:queue_leave")); }catch(e){}
+}
+function tryMatchmake(){
+  for(const [key,q] of queues){
+    const [mode,kit,sizeS]=key.split(":"); const size=parseInt(sizeS);
+    const need=size*2;
+    while(q.length>=need){
+      const names=q.splice(0,need);
+      const players=names.map(playerByName).filter(Boolean);
+      if(players.length<need) break;
+      startMatch(players,mode,kit,size);
+    }
+  }
+}
+function startMatch(players,mode,kit,size){
+  const id=++matchSeq;
+  const arena=ARENAS[Math.floor(Math.random()*ARENAS.length)];
+  const spot=ARENA_SPOTS[arena];
+  const m={id,mode,kit,size,arena,teams:[[],[]],alive:new Set(),startTick:tick,over:false};
+  players.forEach((p,i)=>{ const t=i<size?0:1; m.teams[t].push(p.name); m.alive.add(p.name); inMatch.set(p.name,id); });
+  matches.set(id,m);
+  players.forEach((p,i)=>{
+    const t=i<size?0:1;
+    const base=t===0?spot.a:spot.b;
+    cmd(p,`tp @s ${base.x} ${base.y} ${base.z}`);
+    try{ p.setGameMode(GameMode.survival); }catch(e){}
+    const d=loadData(p);
+    giveKit(p,kit,d.layouts[kit]||"default");
+    tell(p,`§aMatch start! §f${mode} · ${kit} · ${size}v${size} · ${arena}`);
+    if(stg(p).titles!==false){ cmd(p,"title @s title §6❄ SodiumPvP"); cmd(p,"title @s subtitle §f"+mode+" "+kit); }
+    snd(p,"note.pling");
+  });
+  world.sendMessage(PREFIX+`§e${players.map(x=>x.name).join(" §7vs §e")} §7— §f${kit} ${size}v${size} (${arena})`);
+}
+function endMatch(m,winningTeam,reason){
+  if(m.over) return; m.over=true;
+  const ranked=m.mode==="Ranked";
+  m.teams.forEach((team,ti)=>{
+    team.forEach(name=>{
+      const p=playerByName(name); inMatch.delete(name);
+      const d=p?loadData(p):null;
+      if(d){ const r=kitRec(d,m.kit); const won=ti===winningTeam;
+        if(won){ r.w++; r.streak++; d.wins++; d.bestStreak=Math.max(d.bestStreak,r.streak); }
+        else { r.l++; r.streak=0; d.losses++; }
+        d.history.unshift({kit:m.kit,mode:m.mode,result:won?"W":"L",against:m.teams[1-ti].join(", "),at:Date.now()}); d.history=d.history.slice(0,20);
+        if(p) saveData(p,d);
+      }
+      if(p){ applyNameTag(p);
+        const won=ti===winningTeam;
+        if(stg(p).titles!==false) cmd(p,`title @s title ${won?"§a🏆 Victory!":"§c💔 Defeat"}`);
+        snd(p, won?"random.levelup":"note.bass");
+        if(won&&ranked){ burst(p); snd(p,"firework.large_blast"); for(let fi=0;fi<3;fi++) system.runTimeout(()=>{ safe(()=>p.dimension.runCommand(`summon firework_rocket ${p.location.x} ${p.location.y+2} ${p.location.z}`)); }, fi*12); }
+        tell(p, won?`§aYou won the ${m.kit} match! ${reason||""}`:`§cYou lost. ${reason||""} Better luck next time!`);
+        const inv=p.getComponent("inventory").container;
+        try{ inv.setItem(0,new ItemStack("sodium:rematch")); inv.setItem(1,new ItemStack("sodium:spectate_item")); }catch(e){}
+        system.runTimeout(()=>{ if(!inMatch.has(p.name)){ toLobby(p); if(stg(p).autoRequeue) joinQueue(p,m.mode,m.kit,m.size); } }, 100);
+      }
+    });
+  });
+  matches.delete(m.id);
+}
+function forfeit(p){
+  const id=inMatch.get(p.name); if(!id){ tell(p,"Not in a match."); return; }
+  const m=matches.get(id); if(!m) return;
+  const ti=m.teams.findIndex(t=>t.includes(p.name));
+  tell(p,"§cForfeited.");
+  endMatch(m, 1-ti, "(forfeit)");
+}
+function playerDied(p, killer){
+  if(inPvB.has(p.name)){ const d=loadData(p); d.deaths=(d.deaths||0)+1; saveData(p,d); endPvB(p,"lose"); return; }
+  const id=inMatch.get(p.name);
+  if(id && matches.has(id)){
+    const m=matches.get(id); m.alive.delete(p.name);
+    { const dd=loadData(p); dd.deaths=(dd.deaths||0)+1; saveData(p,dd);
+      if(killer){ const kd=loadData(killer); kd.kills=(kd.kills||0)+1; saveData(killer,kd); applyNameTag(killer); } }
+    if(killer){ world.sendMessage(PREFIX+`§f${killer.name} §7⚔ §c${p.name} §e${pickMsg()}`); burst(killer); }
+    const t0alive=m.teams[0].filter(n=>m.alive.has(n)).length;
+    const t1alive=m.teams[1].filter(n=>m.alive.has(n)).length;
+    if(t0alive===0||t1alive===0) endMatch(m, t0alive>0?0:1, "");
+    return;
+  }
+  if(inFFA.has(p.name)){
+    const kit=inFFA.get(p.name);
+    const d=loadData(p); const r=kitRec(d,kit); r.l++; d.losses++; d.deaths=(d.deaths||0)+1; saveData(p,d);
+    if(killer){ const kd=loadData(killer); const kr=kitRec(kd,kit); kr.w++; kr.streak++; kd.wins++; kd.kills=(kd.kills||0)+1; saveData(killer,kd); applyNameTag(killer);
+      world.sendMessage(PREFIX+`§f${killer.name} §7⚔ §c${p.name} §7(${kit} FFA) §e${pickMsg()}`); burst(killer); }
+    inFFA.delete(p.name);
+    system.runTimeout(()=>{ if(!inFFA.has(p.name)&&!inMatch.has(p.name)) toLobby(p); }, 60);
+  }
+}
+function joinFFA(p,kit){
+  leaveQueue(p.name,false);
+  const d=loadData(p);
+  const spot=ARENA_SPOTS["North Pole"];
+  cmd(p,`tp @s ${spot.x+(Math.random()*40-20)|0} ${spot.y} ${spot.z+(Math.random()*40-20)|0}`);
+  try{ p.setGameMode(GameMode.survival); }catch(e){}
+  giveKit(p,kit,d.layouts[kit]||"default"); inFFA.set(p.name,kit);
+  tell(p,`§aFFA joined: §f${kit} §7— last one standing wins points. Use Forfeit (slot 9) to leave.`);
+}
+
+// ---------- PvB: player vs Christmas bots (custom skin + name above head) ----------
+const PVB_BOT_NAMES=["Frosty","Noel","Blitzen","Ginger","Holly","Candy","Tinsel","Rudolph"];
+const PVB_DIFF={
+ Easy:{label:"Easy",desc:"Barehanded-ish bot, wooden sword. Warm-up.",armor:null,weapon:"minecraft:wooden_sword",ench:null,speed:0,strength:0,health:0},
+ Normal:{label:"Normal",desc:"Iron armor + iron sword.",armor:"iron",weapon:"minecraft:iron_sword",ench:null,speed:0,strength:0,health:0},
+ Hard:{label:"Hard",desc:"Diamond armor/sword, speed. For grinders.",armor:"diamond",weapon:"minecraft:diamond_sword",ench:{Sharpness:3},speed:1,strength:0,health:2},
+ Insane:{label:"Insane",desc:"Netherite EVERYTHING, speed II + strength. Good luck.",armor:"netherite",weapon:"minecraft:netherite_sword",ench:{Sharpness:5},speed:2,strength:1,health:4}};
+function pvbEquip(bot,diffName,wave){
+  const cfg=PVB_DIFF[diffName]; let mat=cfg.armor;
+  if(!mat&&wave>=6) mat="chainmail"; if(mat==="iron"&&wave>=6) mat="diamond"; if(mat==="diamond"&&diffName==="Hard"&&wave>=10) mat="netherite";
+  const eq=bot.getComponent("minecraft:equipment"); if(!eq) return;
+  safe(()=>eq.setEquipment("Mainhand", enchant(new ItemStack(cfg.weapon), cfg.ench)));
+  if(mat){ const pe={Protection: diffName==="Insane"?4:(diffName==="Hard"?3:2)};
+    safe(()=>eq.setEquipment("Head", enchant(new ItemStack("minecraft:"+mat+"_helmet"), pe)));
+    safe(()=>eq.setEquipment("Chest", enchant(new ItemStack("minecraft:"+mat+"_chestplate"), pe)));
+    safe(()=>eq.setEquipment("Legs", enchant(new ItemStack("minecraft:"+mat+"_leggings"), pe)));
+    safe(()=>eq.setEquipment("Feet", enchant(new ItemStack("minecraft:"+mat+"_boots"), pe))); }
+  if(cfg.speed>0) safe(()=>bot.addEffect("speed",99999,{amplifier:cfg.speed}));
+  if(cfg.strength>0) safe(()=>bot.addEffect("strength",99999,{amplifier:cfg.strength}));
+  if(cfg.health>0) safe(()=>bot.addEffect("health_boost",99999,{amplifier:cfg.health}));
+}
+function spawnPvBBot(p){
+  const s=inPvB.get(p.name); if(!s) return;
+  const spot=ARENA_SPOTS["Gingerbread Village"];
+  let bot=null;
+  for(let tries=0;tries<3&&!bot;tries++){ try{ bot=p.dimension.spawnEntity("sodium:pvb_bot",{x:spot.b.x+(Math.random()*8-4),y:spot.b.y+1,z:spot.b.z+(Math.random()*8-4)}); }catch(e){} }
+  if(!bot){ tell(p,"§cPvB bot failed to spawn — try again in a second."); return; }
+  s.botId=bot.id; s.botName=PVB_BOT_NAMES[Math.floor(Math.random()*PVB_BOT_NAMES.length)];
+  try{ bot.nameTag="§6❄ "+s.botName+" §7["+s.diff+"] §eWave "+s.wave; }catch(e){}
+  pvbEquip(bot,s.diff,s.wave);
+  tell(p,"§6❄ Wave "+s.wave+" — §e"+s.botName+" §7("+s.diff+") spawned! Kills: "+s.kills);
+}
+function startPvB(p,diff,kit){
+  leaveQueue(p.name,false); inFFA.delete(p.name);
+  const spot=ARENA_SPOTS["Gingerbread Village"];
+  cmd(p,`tp @s ${spot.a.x} ${spot.a.y} ${spot.a.z}`);
+  try{ p.setGameMode(GameMode.survival); }catch(e){}
+  const d=loadData(p); giveKit(p,kit,d.layouts[kit]||"default");
+  inPvB.set(p.name,{diff:diff,kit:kit,kills:0,wave:1,botId:null,botName:""});
+  tell(p,`§aPvB started: §f${diff} §7· §f${kit} §7— survive the bot waves! Slot 9 (Forfeit) quits.`);
+  snd(p,"note.pling"); spawnPvBBot(p);
+}
+function endPvB(p,reason){
+  const s=inPvB.get(p.name); if(!s) return; inPvB.delete(p.name);
+  if(s.botId){ try{ const b=p.dimension.getEntity(s.botId); if(b) b.remove(); }catch(e){} }
+  tell(p,"§6❄ PvB over ("+s.diff+" · "+s.kit+") — §f"+s.kills+" bot kills §7· reached wave "+s.wave+".");
+  snd(p,"note.bass");
+  if(reason==="lose") system.runTimeout(()=>toLobby(p),40); else toLobby(p);
+}
+async function pvbMenu(p){
+  if(inMatch.has(p.name)){ tell(p,"Finish your match first."); return; }
+  const order=["Easy","Normal","Hard","Insane"];
+  const df=new ActionFormData().title("❄ PvB Practice").body(SNOW_HDR+"§7Player vs Bots — pick your difficulty:");
+  for(const dn of order) df.button(PVB_DIFF[dn].label+"\n§7"+PVB_DIFF[dn].desc, UI+"icon_kits.png");
+  const dr=await df.show(p); if(dr.canceled) return;
+  const diff=order[dr.selection];
+  const kf=new ActionFormData().title("PvB · "+diff).body(SNOW_HDR+"§7Pick your kit:");
+  for(const k of KIT_NAMES) kf.button(k, UI+"icon_kits.png");
+  const kr=await kf.show(p); if(kr.canceled) return;
+  startPvB(p,diff,KIT_NAMES[kr.selection]);
+}
+
+const UI="textures/ui/sodium/"; const SNOW_HDR="§f❄═══ 🍬 §6§lSODIUMPVP §f🍬 ═══❄§r\n"; // custom Christmas UI textures (RP textures/ui/sodium)
+// ---------- menus (hotbar item use) ----------
+async function duelMenu(p,mode){
+  const f=new ActionFormData().title(mode==="Ranked"?"🏆 Ranked Duels":"❄ Unranked Duels")
+    .body(SNOW_HDR+(mode==="Ranked"?"§6🏆 Ranked Queue §7— McTier kits only. Wins move your per-kit tier (LT5 → HT1).":"§b❄ Unranked Duels §7— practice any McTier kit, no tier loss.")+"\n§7Pick a kit below — your record loads with it:");
+  for(const k of KIT_NAMES){ const d=loadData(p),r=kitRec(d,k); f.button(`${k}\n§7${r.w}W ${r.l}L · ${tierForPoints(pointsOf(d,k))}`, UI+(mode==="Ranked"?"icon_ranked.png":"icon_unranked.png")); }
+  const res=await f.show(p); if(res.canceled) return;
+  const kit=KIT_NAMES[res.selection];
+  const tf=new ActionFormData().title(kit).body(SNOW_HDR+"§7Choose team size:");
+  ["1v1","2v2","3v3"].forEach(s=>tf.button(s, UI+"icon_ffa.png"));
+  const tr=await tf.show(p); if(tr.canceled) return;
+  joinQueue(p,mode,kit,[1,2,3][tr.selection]);
+}
+async function ffaMenu(p){
+  const f=new ActionFormData().title("⚔ FFA").body(SNOW_HDR+"§c⚔ FFA \n§7Drop into the North Pole FFA arena with a kit. Kills earn points; dying costs you. Battle Royale border shrinks over time.");
+  for(const k of KIT_NAMES) f.button("⚔ "+k, UI+"icon_ffa.png");
+  const res=await f.show(p); if(res.canceled) return;
+  joinFFA(p,KIT_NAMES[res.selection]);
+}
+async function rankingsMenu(p){
+  const all=allPlayersData();
+  const f=new ActionFormData().title("📊 Rankings").body(SNOW_HDR+"§e📊 Rankings §7— per-kit McTier leaderboards (top players + tier + record). Pick a kit:");
+  f.button("🏅 Overall", UI+"icon_tier.png");
+  for(const k of KIT_NAMES) f.button(k, UI+"icon_rankings.png");
+  const res=await f.show(p); if(res.canceled) return;
+  const kit=res.selection===0?null:KIT_NAMES[res.selection-1];
+  const rows=all.map(({name,data})=>({name,data,pts:kit?pointsOf(data,kit):overallPoints(data),
+    w:kit?kitRec(data,kit).w:data.wins, l:kit?kitRec(data,kit).l:data.losses})).sort((a,b)=>b.pts-a.pts).slice(0,10);
+  const d=loadData(p);
+  let body=SNOW_HDR+`§e${kit?kit+" leaderboard":"Overall leaderboard"}§7\n\n`;
+  rows.forEach((r,i)=>{ const wp=(r.w+r.l)?Math.round(100*r.w/(r.w+r.l)):0; body+=`§6#${i+1} §f${r.name} §7· [${tierForPoints(r.pts)}] §a${r.w}W §c${r.l}L §7· ${wp}% §e★${r.data.bestStreak||0}\n`; });
+  body+=`\n§7You: §f${p.name} §7· Overall [${overallTier(d)}] §a${d.wins}W §c${d.losses}L §7· Best streak ${d.bestStreak}`;
+  if(d.history.length) body+=`\n\n§eRecent matches:\n`+d.history.slice(0,5).map(h=>`${h.result==="W"?"§aW":"§cL"} §f${h.kit} §7vs ${h.against}`).join("\n");
+  const mf=new MessageFormData().title("📊 Rankings").body(body).button1("Back").button2("Close");
+  const mr=await mf.show(p); if(!mr.canceled && mr.selection===0) rankingsMenu(p);
+}
+async function settingsMenu(p){
+  const d=loadData(p), s=d.settings;
+  const f=new ModalFormData().title("❄⚙ SodiumPvP · Settings")
+    .toggle("Scoreboard sidebar", !!s.sidebar)
+    .toggle("Title announcements", !!s.titles)
+    .toggle("Snow particles & effects", !!s.particles)
+    .toggle("Hit/kill sounds", !!s.sounds)
+    .toggle("Auto-requeue after match", !!s.autoRequeue);
+  const res=await f.show(p); if(res.canceled) return;
+  d.settings={sidebar:res.formValues[0],titles:res.formValues[1],particles:res.formValues[2],sounds:res.formValues[3],autoRequeue:res.formValues[4]};
+  saveData(p,d); tell(p,"Settings saved."); updateSidebar(p,true);
+}
+const LAYOUTS=[["default","Weapon first (preset)"],["consumables","Consumables first"],["pearl","Pearl first"],["pots","Pots first"]];
+async function layoutMenu(p){
+  const f=new ActionFormData().title("🎒 Edit Kit Layouts").body(SNOW_HDR+"§d🎒 Edit Kit Layouts\n§7Saved loadout = how your kit is organized. Items never change — only slots.");
+  for(const k of KIT_NAMES) f.button(k, UI+"icon_kits.png");
+  const res=await f.show(p); if(res.canceled) return;
+  const kit=KIT_NAMES[res.selection];
+  const d=loadData(p);
+  const lf=new ActionFormData().title(kit+" layout").body("Current: "+(d.layouts[kit]||"default"));
+  LAYOUTS.forEach(l=>lf.button(l[1], UI+"icon_layout.png"));
+  const lr=await lf.show(p); if(lr.canceled) return;
+  d.layouts[kit]=LAYOUTS[lr.selection][0]; saveData(p,d);
+  tell(p,`Layout for ${kit} set to "${LAYOUTS[lr.selection][1]}". Applies next match.`);
+}
+function handleItem(p,item){
+  const id=item.typeId;
+  switch(id){
+    case "sodium:unranked_duels": duelMenu(p,"Unranked"); break;
+    case "sodium:ranked_duels": duelMenu(p,"Ranked"); break;
+    case "sodium:ffa": ffaMenu(p); break;
+    case "sodium:pvb": pvbMenu(p); break;
+    case "sodium:rankings": rankingsMenu(p); break;
+    case "sodium:settings_menu": settingsMenu(p); break;
+    case "sodium:edit_kit_layouts": layoutMenu(p); break;
+    case "sodium:forfeit": if(inPvB.has(p.name)){ endPvB(p,"quit"); break; } if(inFFA.has(p.name)){ const d=loadData(p); const r=kitRec(d,inFFA.get(p.name)); r.l++; saveData(p,d); } forfeit(p); if(inFFA.has(p.name)) toLobby(p); break;
+    case "sodium:queue_leave": leaveQueue(p.name); if(!inMatch.has(p.name)&&!inFFA.has(p.name)) giveLobbyHotbar(p); break;
+    case "sodium:rematch": tell(p,"Rematch: rejoin a queue from the lobby hotbar — your kit layout is saved."); system.runTimeout(()=>toLobby(p),20); break;
+    case "sodium:spectate_item": tell(p,"Spectating: roam in spectator-friendly adventure mode. Slot 9 (Forfeit) returns you to the lobby."); try{p.setGameMode(GameMode.adventure);}catch(e){} break;
+    case "sodium:filler_pane": tell(p,"❄ SodiumPvP — have fun!"); break;
+  }
+}
+
+// ---------- Christmas scoreboard (per-player sidebar) ----------
+const SB_HEADER="§6§l☃ §e§lSODIUM §f§lPVP §6§l☃";
+function sbObjective(){ let o=safe(()=>world.scoreboard.getObjective("sodium")); if(!o) o=safe(()=>world.scoreboard.addObjective("sodium",SB_HEADER)); return o; }
+function updateSidebar(p,force){
+  const d=loadData(p);
+  if(!d.settings.sidebar){ safe(()=>{ const o=sbObjective(); if(o && o.displayName!==undefined){} }); safe(()=>world.scoreboard.clearPlayerSidebar?.(p)); return; }
+  try{
+    const { Scoreboard } = (()=>({})); // dynamic import not needed; use commands fallback below
+  }catch(e){}
+  sbSet(p,d);
+}
+function sbSet(p,d){
+  // Per-player sidebar objective (so Player/Kills/Deaths show each player's own numbers):
+  //   SODIUM PVP (title) / Player - name / Online - n / Kills - n / Deaths - n /
+  //   In Queue - n / FFA - n / (blank) / Owner - FlyChoppa127 / (blank) / Merry Christmas!
+  const san=p.name.replace(/[^A-Za-z0-9_]/g,"_").slice(0,10).toLowerCase();
+  const obj="sp_"+san;
+  let qn=0; queues.forEach(q=>qn+=q.length);
+  const lines=[
+    ["§fPlayer §7- §e"+p.name,14],
+    ["§fOnline §7- §a"+world.getPlayers().length,13],
+    ["§fKills §7- §a"+(d.kills||0),12],
+    ["§fDeaths §7- §c"+(d.deaths||0),11],
+    ["§fIn Queue §7- §e"+qn,10],
+    ["§fFFA §7- §e"+inFFA.size,9],
+    ["§6Owner §7- §fFlyChoppa127",4],
+    ["§d⏳ §fChristmas §7- §e"+(cdays()===0?"\U0001f384 TODAY!":cdays()+"d"),3],
+    ["§a🎄 Merry Christmas!",1]];
+  // create objective once (display name = logo title), then set this player's scores + display
+  safe(()=>world.scoreboard.addObjective(obj, SB_HEADER));
+  for(const [entry,score] of lines){ try{ cmd(p,`scoreboard players set "${entry}" ${obj} ${score}`); }catch(e){} }
+  try{ cmd(p,`scoreboard objectives setdisplay sidebar ${obj} @s`); }catch(e){}
+  try{ p.onScreenDisplay.setActionBar("§6["+overallTier(d)+"] §f"+p.name+"  §a"+(d.kills||0)+"K §c"+(d.deaths||0)+"D §7· §a"+d.wins+"W §c"+d.losses+"L §7· Streak "+d.streak); }catch(e){}
+}
+
+// ---------- Admin UI: single command !sodium (staff only) ----------
+function isAdmin(p){
+  try{ if(p.hasTag("sodium_admin")) return true; }catch(e){}
+  try{ if(p.isOp && p.isOp()) return true; }catch(e){}
+  try{ if(p.isOperator && p.isOperator()) return true; }catch(e){}
+  const cfg=safe(()=>JSON.parse(world.getDynamicProperty("sp_config")||"{}"))||{};
+  return (cfg.admins||[]).includes(p.name);
+}
+function adminConfig(){ try{ return JSON.parse(world.getDynamicProperty("sp_config")||"{}"); }catch(e){ return {}; } }
+function saveConfig(c){ safe(()=>world.setDynamicProperty("sp_config",JSON.stringify(c))); }
+async function adminMenu(p){
+  if(!isAdmin(p)){ tell(p,"§cStaff only. (Tag yourself sodium_admin or be OP.)"); return; }
+  const cfg=adminConfig();
+  const f=new ActionFormData().title("🛡 Sodium Admin")
+    .body(SNOW_HDR+"§c🛡 Sodium Admin\n§7Customize EVERYTHING: lobby & arenas, ranks, freeze, broadcast, anti-cheat, scoreboard, queue control.");
+  ["🏗 Build / Rebuild Lobby","⚔ Build / Rebuild Arenas","❄ Freeze / Unfreeze player","🏆 Set player tier (kit)","🔄 Reset player stats","📢 Broadcast message","🛡 Anti-cheat lite toggles","📊 Scoreboard lines on/off","🧹 Clear all queues","🏅 Add admin (by name)","📋 Server status"]
+    .forEach((b,i)=>f.button(b, UI+["icon_build.png","icon_build.png","icon_freeze.png","icon_tier.png","icon_rematch.png","icon_broadcast.png","icon_admin.png","icon_rankings.png","icon_clear.png","icon_admin.png","icon_status.png"][i]));
+  const res=await f.show(p); if(res.canceled) return;
+  const pick=res.selection;
+  if(pick===0){ buildLobby(); tell(p,"Lobby building… (finished in a few seconds)"); }
+  else if(pick===1){ for(const a of ARENAS) buildArena(a); tell(p,"Arenas building…"); }
+  else if(pick===2){
+    const mf=new ModalFormData().title("❄ SodiumPvP · Freeze player").textField("Player name","name");
+    const mr=await mf.show(p); if(mr.canceled) return;
+    const name=mr.formValues[0]; const t=playerByName(name); if(!t){ tell(p,"Player not online."); return; }
+    if(frozen.has(name)){ frozen.delete(name); tell(p,`Unfroze ${name}.`); } else { frozen.add(name); tell(p,`Froze ${name}.`); }
+  }
+  else if(pick===3){
+    const mf=new ModalFormData().title("❄ SodiumPvP · Set tier").textField("Player name","name").dropdown("Kit",KIT_NAMES).dropdown("Tier",TIERS);
+    const mr=await mf.show(p); if(mr.canceled) return;
+    const t=playerByName(mr.formValues[0]); if(!t){ tell(p,"Player not online."); return; }
+    const d=loadData(t), kit=KIT_NAMES[mr.formValues[1]], tier=TIERS[mr.formValues[2]];
+    const r=kitRec(d,kit); const target={LT5:0,HT5:30,LT4:70,HT4:120,LT3:180,HT3:270,LT2:380,HT2:520,LT1:700,HT1:900}[tier];
+    r.w=Math.max(0,Math.round((target+r.l*5)/12)); saveData(t,d); applyNameTag(t);
+    tell(p,`Set ${t.name} ${kit} tier to ${tier}.`);
+  }
+  else if(pick===4){
+    const mf=new ModalFormData().title("❄ SodiumPvP · Reset stats").textField("Player name","name");
+    const mr=await mf.show(p); if(mr.canceled) return;
+    const t=playerByName(mr.formValues[0]); if(!t){ tell(p,"Player not online."); return; }
+    saveData(t,defaultData()); applyNameTag(t); tell(p,`Reset stats for ${t.name}.`);
+  }
+  else if(pick===5){
+    const mf=new ModalFormData().title("❄ SodiumPvP · Broadcast").textField("Message","Hello SodiumPvP!");
+    const mr=await mf.show(p); if(mr.canceled) return;
+    world.sendMessage("§6📢 SodiumPvP §7| §f"+mr.formValues[0]);
+  }
+  else if(pick===6){
+    const mf=new ModalFormData().title("❄ SodiumPvP · Anti-cheat lite")
+      .toggle("Reach check", !!cfg.ac_reach).toggle("Pearl-spam check", !!cfg.ac_pearl)
+      .toggle("Kill-aura suspect log", !!cfg.ac_aura).toggle("Auto-freeze on flag", !!cfg.ac_freeze);
+    const mr=await mf.show(p); if(mr.canceled) return;
+    cfg.ac_reach=mr.formValues[0]; cfg.ac_pearl=mr.formValues[1]; cfg.ac_aura=mr.formValues[2]; cfg.ac_freeze=mr.formValues[3];
+    saveConfig(cfg); tell(p,"Anti-cheat settings saved. Flags are logged to staff chat.");
+  }
+  else if(pick===7){
+    cfg.sidebarEnabled=cfg.sidebarEnabled===false?true:false; saveConfig(cfg);
+    tell(p,"Server scoreboard "+(cfg.sidebarEnabled?"ON":"OFF")+" for everyone.");
+  }
+  else if(pick===8){ queues.clear(); for(const pl of world.getPlayers()) if(!inMatch.has(pl.name)&&!inFFA.has(pl.name)) giveLobbyHotbar(pl); tell(p,"All queues cleared."); }
+  else if(pick===9){
+    const mf=new ModalFormData().title("❄ SodiumPvP · Add admin").textField("Player name (exact)","name");
+    const mr=await mf.show(p); if(mr.canceled) return;
+    cfg.admins=cfg.admins||[]; if(!cfg.admins.includes(mr.formValues[0])) cfg.admins.push(mr.formValues[0]);
+    saveConfig(cfg); tell(p,"Admin added: "+mr.formValues[0]);
+  }
+  else if(pick===10){
+    let qn=0; queues.forEach(q=>qn+=q.length);
+    tell(p,`Online: ${world.getPlayers().length} · In queue: ${qn} · Matches: ${matches.size} · FFA: ${inFFA.size} · Frozen: ${[...frozen].join(", ")||"none"}`);
+  }
+}
+
+// ---------- events ----------
+world.afterEvents.playerSpawn.subscribe(e=>{
+  const p=e.player; if(!p) return;
+  system.runTimeout(()=>{ if(!inMatch.has(p.name)&&!inFFA.has(p.name)) toLobby(p); applyNameTag(p); }, 5);
+});
+world.afterEvents.playerJoin.subscribe(e=>{ const p=e.player; if(p) applyNameTag(p); });
+world.afterEvents.itemUse.subscribe(e=>{
+  const p=e.source; if(!p || p.typeId!=="minecraft:player") return;
+  const item=e.itemStack; if(!item) return;
+  if(item.typeId.startsWith("sodium:")){ handleItem(p,item); }
+});
+world.afterEvents.entityDie.subscribe(e=>{
+  const dead=e.deadEntity; if(!dead) return;
+  for(const [pname,s] of inPvB){ if(s.botId===dead.id){ const p=playerByName(pname); s.kills++; s.wave++;
+    if(p){ const d=loadData(p); d.kills=(d.kills||0)+1; const r=kitRec(d,s.kit); r.w++; saveData(p,d); burst(p); snd(p,"note.pling");
+      tell(p,"\u2603 "+s.botName+" melted! "+pickMsg()+" Kills: "+s.kills+" \u2014 next wave incoming..."); }
+    s.botId=null; system.runTimeout(()=>spawnPvBBot(p),40); return; } }
+  if(dead.typeId!=="minecraft:player") return;
+  const killer=(e.damageSource && e.damageSource.damagingEntity && e.damageSource.damagingEntity.typeId==="minecraft:player")?e.damageSource.damagingEntity:null;
+  playerDied(e.deadEntity, killer);
+});
+world.beforeEvents.chatSend.subscribe(e=>{
+  const msg=(e.message||"").trim();
+  if(msg===" !sodium"||msg==="!sodium"||msg.toLowerCase()==="/sodium"||msg.toLowerCase()==="!sodium"){
+    e.cancel=true; adminMenu(e.sender);
+  }
+  // rank prefix in chat is handled by nameTag; camp protection: lobby players can't break/place (adventure mode set in toLobby)
+});
+world.afterEvents.playerLeave.subscribe(e=>{ const n=e.playerName; leaveQueue(n,false); frozen.delete(n);
+  if(inFFA.has(n)) inFFA.delete(n);
+  const id=inMatch.get(n); if(id && matches.has(id)){ const m=matches.get(id); const ti=m.teams.findIndex(t=>t.includes(n)); endMatch(m,1-ti,"(left)"); }
+});
+
+// ---------- per-second tick: matchmaking, freeze, FFA border, scoreboards ----------
+system.runInterval(()=>{
+  tick+=20;
+  tryMatchmake();
+  const cfg=adminConfig();
+  for(const p of world.getPlayers()){
+    if(frozen.has(p.name)){ try{ p.teleport(p.location); }catch(e){} cmd(p,"effect @s slowness 2 255 true"); }
+    { const ll=p.location, dl=Math.sqrt(Math.pow(ll.x-LOBBY_SPOT.x,2)+Math.pow(ll.z-LOBBY_SPOT.z,2)); if(dl<110&&stg(p).particles!==false){ for(let si=0;si<3;si++) burstAt(p.dimension,{x:ll.x+Math.random()*18-9,y:ll.y+9,z:ll.z+Math.random()*18-9}); } }
+    if(inFFA.has(p.name)){
+      const s=ARENA_SPOTS["North Pole"]; const loc=p.location;
+      const dx=loc.x-s.x, dz=loc.z-s.z; const dist=Math.sqrt(dx*dx+dz*dz);
+      const age=(tick)/20; const radius=Math.max(18, 90-age*0.35);
+      if(dist>radius){ cmd(p,"effect @s wither 2 1"); if(tick%100===0) tell(p,"§cBorder closing in! Get to the center!"); }
+    }
+    if(cfg.sidebarEnabled!==false){ const d=loadData(p); if(d.settings.sidebar) sbSet(p,d); }
+    // anti-cheat lite (light): pearl-spam flag
+    if(cfg.ac_pearl && tick%20===0){
+      const inv=safe(()=>p.getComponent("inventory").container);
+      if(inv){ let pearls=0; for(let i=0;i<36;i++){ const it=safe(()=>inv.getItem(i)); if(it&&it.typeId==="minecraft:ender_pearl") pearls+=it.amount; }
+        if(pearls>256 && inMatch.has(p.name)) world.sendMessage(PREFIX+`§c[Anti-cheat] ${p.name} has ${pearls} pearls in match — possible pearl-spam/dupe.`); }
+    }
+  }
+}, 20);
+
+// Auto-build lobby + arenas on first start (all hosts: World, Realm, Dedicated).
+let _spAutoBuilt = false;
+system.runInterval(() => {
+  if (_spAutoBuilt) return; _spAutoBuilt = true;
+  try {
+    if (!world.getDynamicProperty("sp_built")) {
+      buildLobby();
+      for (const a of ARENAS) buildArena(a);
+      world.setDynamicProperty("sp_built", "1");
+    }
+  } catch (e) {}
+}, 40);
+
+console.warn("[SodiumPvP-BE] Loaded. Hotbar-item menus active. Staff: !sodium");

@@ -1,0 +1,2001 @@
+{
+  "namespace": "soda_screens",
+  "duels_screen": {
+    "type": "panel",
+    "size": [
+      "100%",
+      "100%"
+    ],
+    "controls": [
+      {
+        "bg@sodium_ui.sodium_panel": {}
+      },
+      {
+        "logo@sodium_ui.sodium_logo": {
+          "offset": [
+            0,
+            18
+          ],
+          "size": [
+            96,
+            96
+          ]
+        }
+      },
+      {
+        "stack": {
+          "type": "stack_panel",
+          "orientation": "vertical",
+          "size": [
+            420,
+            500
+          ],
+          "anchor_from": "center",
+          "anchor_to": "center",
+          "controls": [
+            {
+              "t": {
+                "type": "label",
+                "text": "❄ Unranked Duels",
+                "font_size": 26,
+                "color": [
+                  1,
+                  1,
+                  1
+                ],
+                "shadow": true,
+                "text_alignment": "center"
+              }
+            },
+            {
+              "s": {
+                "type": "label",
+                "text": "Snowy lobby · practice any McTier kit",
+                "font_size": 13,
+                "color": [
+                  0.85,
+                  0.92,
+                  1
+                ],
+                "shadow": true,
+                "text_alignment": "center"
+              }
+            },
+            {
+              "sp": {
+                "type": "panel",
+                "size": [
+                  420,
+                  10
+                ]
+              }
+            },
+            {
+              "b0": {
+                "type": "button",
+                "size": [
+                  300,
+                  44
+                ],
+                "controls": [
+                  {
+                    "default": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_default.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ]
+                    }
+                  },
+                  {
+                    "hover": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_hover.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ],
+                      "visible": false
+                    }
+                  },
+                  {
+                    "pressed": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_pressed.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ],
+                      "visible": false
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "b1": {
+                "type": "button",
+                "size": [
+                  300,
+                  44
+                ],
+                "controls": [
+                  {
+                    "default": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_default.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ]
+                    }
+                  },
+                  {
+                    "hover": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_hover.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ],
+                      "visible": false
+                    }
+                  },
+                  {
+                    "pressed": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_pressed.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ],
+                      "visible": false
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "b2": {
+                "type": "button",
+                "size": [
+                  300,
+                  44
+                ],
+                "controls": [
+                  {
+                    "default": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_default.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ]
+                    }
+                  },
+                  {
+                    "hover": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_hover.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ],
+                      "visible": false
+                    }
+                  },
+                  {
+                    "pressed": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_pressed.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ],
+                      "visible": false
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "b3": {
+                "type": "button",
+                "size": [
+                  300,
+                  44
+                ],
+                "controls": [
+                  {
+                    "default": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_default.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ]
+                    }
+                  },
+                  {
+                    "hover": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_hover.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ],
+                      "visible": false
+                    }
+                  },
+                  {
+                    "pressed": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_pressed.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ],
+                      "visible": false
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "b4": {
+                "type": "button",
+                "size": [
+                  300,
+                  44
+                ],
+                "controls": [
+                  {
+                    "default": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_default.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ]
+                    }
+                  },
+                  {
+                    "hover": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_hover.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ],
+                      "visible": false
+                    }
+                  },
+                  {
+                    "pressed": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_pressed.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ],
+                      "visible": false
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "b5": {
+                "type": "button",
+                "size": [
+                  300,
+                  44
+                ],
+                "controls": [
+                  {
+                    "default": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_default.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ]
+                    }
+                  },
+                  {
+                    "hover": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_hover.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ],
+                      "visible": false
+                    }
+                  },
+                  {
+                    "pressed": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_pressed.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ],
+                      "visible": false
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "ranked_screen": {
+    "type": "panel",
+    "size": [
+      "100%",
+      "100%"
+    ],
+    "controls": [
+      {
+        "bg@sodium_ui.sodium_panel": {}
+      },
+      {
+        "logo@sodium_ui.sodium_logo": {
+          "offset": [
+            0,
+            18
+          ],
+          "size": [
+            96,
+            96
+          ]
+        }
+      },
+      {
+        "stack": {
+          "type": "stack_panel",
+          "orientation": "vertical",
+          "size": [
+            420,
+            500
+          ],
+          "anchor_from": "center",
+          "anchor_to": "center",
+          "controls": [
+            {
+              "t": {
+                "type": "label",
+                "text": "🏆 Ranked Duels — Ranked Queue",
+                "font_size": 26,
+                "color": [
+                  1,
+                  1,
+                  1
+                ],
+                "shadow": true,
+                "text_alignment": "center"
+              }
+            },
+            {
+              "s": {
+                "type": "label",
+                "text": "McTier kits only · LT5 → HT1",
+                "font_size": 13,
+                "color": [
+                  0.85,
+                  0.92,
+                  1
+                ],
+                "shadow": true,
+                "text_alignment": "center"
+              }
+            },
+            {
+              "sp": {
+                "type": "panel",
+                "size": [
+                  420,
+                  10
+                ]
+              }
+            },
+            {
+              "b0": {
+                "type": "button",
+                "size": [
+                  300,
+                  44
+                ],
+                "controls": [
+                  {
+                    "default": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_default.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ]
+                    }
+                  },
+                  {
+                    "hover": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_hover.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ],
+                      "visible": false
+                    }
+                  },
+                  {
+                    "pressed": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_pressed.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ],
+                      "visible": false
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "b1": {
+                "type": "button",
+                "size": [
+                  300,
+                  44
+                ],
+                "controls": [
+                  {
+                    "default": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_default.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ]
+                    }
+                  },
+                  {
+                    "hover": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_hover.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ],
+                      "visible": false
+                    }
+                  },
+                  {
+                    "pressed": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_pressed.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ],
+                      "visible": false
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "b2": {
+                "type": "button",
+                "size": [
+                  300,
+                  44
+                ],
+                "controls": [
+                  {
+                    "default": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_default.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ]
+                    }
+                  },
+                  {
+                    "hover": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_hover.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ],
+                      "visible": false
+                    }
+                  },
+                  {
+                    "pressed": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_pressed.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ],
+                      "visible": false
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "b3": {
+                "type": "button",
+                "size": [
+                  300,
+                  44
+                ],
+                "controls": [
+                  {
+                    "default": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_default.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ]
+                    }
+                  },
+                  {
+                    "hover": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_hover.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ],
+                      "visible": false
+                    }
+                  },
+                  {
+                    "pressed": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_pressed.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ],
+                      "visible": false
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "b4": {
+                "type": "button",
+                "size": [
+                  300,
+                  44
+                ],
+                "controls": [
+                  {
+                    "default": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_default.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ]
+                    }
+                  },
+                  {
+                    "hover": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_hover.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ],
+                      "visible": false
+                    }
+                  },
+                  {
+                    "pressed": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_pressed.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ],
+                      "visible": false
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "b5": {
+                "type": "button",
+                "size": [
+                  300,
+                  44
+                ],
+                "controls": [
+                  {
+                    "default": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_default.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ]
+                    }
+                  },
+                  {
+                    "hover": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_hover.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ],
+                      "visible": false
+                    }
+                  },
+                  {
+                    "pressed": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_pressed.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ],
+                      "visible": false
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "ffa_screen": {
+    "type": "panel",
+    "size": [
+      "100%",
+      "100%"
+    ],
+    "controls": [
+      {
+        "bg@sodium_ui.sodium_panel": {}
+      },
+      {
+        "logo@sodium_ui.sodium_logo": {
+          "offset": [
+            0,
+            18
+          ],
+          "size": [
+            96,
+            96
+          ]
+        }
+      },
+      {
+        "stack": {
+          "type": "stack_panel",
+          "orientation": "vertical",
+          "size": [
+            420,
+            500
+          ],
+          "anchor_from": "center",
+          "anchor_to": "center",
+          "controls": [
+            {
+              "t": {
+                "type": "label",
+                "text": "⚔ FFA",
+                "font_size": 26,
+                "color": [
+                  1,
+                  1,
+                  1
+                ],
+                "shadow": true,
+                "text_alignment": "center"
+              }
+            },
+            {
+              "s": {
+                "type": "label",
+                "text": "North Pole arena · BR border shrinks",
+                "font_size": 13,
+                "color": [
+                  0.85,
+                  0.92,
+                  1
+                ],
+                "shadow": true,
+                "text_alignment": "center"
+              }
+            },
+            {
+              "sp": {
+                "type": "panel",
+                "size": [
+                  420,
+                  10
+                ]
+              }
+            },
+            {
+              "b0": {
+                "type": "button",
+                "size": [
+                  300,
+                  44
+                ],
+                "controls": [
+                  {
+                    "default": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_default.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ]
+                    }
+                  },
+                  {
+                    "hover": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_hover.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ],
+                      "visible": false
+                    }
+                  },
+                  {
+                    "pressed": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_pressed.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ],
+                      "visible": false
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "b1": {
+                "type": "button",
+                "size": [
+                  300,
+                  44
+                ],
+                "controls": [
+                  {
+                    "default": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_default.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ]
+                    }
+                  },
+                  {
+                    "hover": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_hover.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ],
+                      "visible": false
+                    }
+                  },
+                  {
+                    "pressed": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_pressed.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ],
+                      "visible": false
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "b2": {
+                "type": "button",
+                "size": [
+                  300,
+                  44
+                ],
+                "controls": [
+                  {
+                    "default": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_default.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ]
+                    }
+                  },
+                  {
+                    "hover": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_hover.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ],
+                      "visible": false
+                    }
+                  },
+                  {
+                    "pressed": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_pressed.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ],
+                      "visible": false
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "b3": {
+                "type": "button",
+                "size": [
+                  300,
+                  44
+                ],
+                "controls": [
+                  {
+                    "default": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_default.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ]
+                    }
+                  },
+                  {
+                    "hover": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_hover.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ],
+                      "visible": false
+                    }
+                  },
+                  {
+                    "pressed": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_pressed.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ],
+                      "visible": false
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "b4": {
+                "type": "button",
+                "size": [
+                  300,
+                  44
+                ],
+                "controls": [
+                  {
+                    "default": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_default.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ]
+                    }
+                  },
+                  {
+                    "hover": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_hover.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ],
+                      "visible": false
+                    }
+                  },
+                  {
+                    "pressed": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_pressed.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ],
+                      "visible": false
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "b5": {
+                "type": "button",
+                "size": [
+                  300,
+                  44
+                ],
+                "controls": [
+                  {
+                    "default": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_default.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ]
+                    }
+                  },
+                  {
+                    "hover": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_hover.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ],
+                      "visible": false
+                    }
+                  },
+                  {
+                    "pressed": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_pressed.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ],
+                      "visible": false
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "rankings_screen": {
+    "type": "panel",
+    "size": [
+      "100%",
+      "100%"
+    ],
+    "controls": [
+      {
+        "bg@sodium_ui.sodium_panel": {}
+      },
+      {
+        "logo@sodium_ui.sodium_logo": {
+          "offset": [
+            0,
+            18
+          ],
+          "size": [
+            96,
+            96
+          ]
+        }
+      },
+      {
+        "stack": {
+          "type": "stack_panel",
+          "orientation": "vertical",
+          "size": [
+            420,
+            500
+          ],
+          "anchor_from": "center",
+          "anchor_to": "center",
+          "controls": [
+            {
+              "t": {
+                "type": "label",
+                "text": "📊 Rankings",
+                "font_size": 26,
+                "color": [
+                  1,
+                  1,
+                  1
+                ],
+                "shadow": true,
+                "text_alignment": "center"
+              }
+            },
+            {
+              "s": {
+                "type": "label",
+                "text": "Per-kit McTier leaderboards",
+                "font_size": 13,
+                "color": [
+                  0.85,
+                  0.92,
+                  1
+                ],
+                "shadow": true,
+                "text_alignment": "center"
+              }
+            },
+            {
+              "sp": {
+                "type": "panel",
+                "size": [
+                  420,
+                  10
+                ]
+              }
+            },
+            {
+              "b0": {
+                "type": "button",
+                "size": [
+                  300,
+                  44
+                ],
+                "controls": [
+                  {
+                    "default": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_default.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ]
+                    }
+                  },
+                  {
+                    "hover": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_hover.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ],
+                      "visible": false
+                    }
+                  },
+                  {
+                    "pressed": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_pressed.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ],
+                      "visible": false
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "b1": {
+                "type": "button",
+                "size": [
+                  300,
+                  44
+                ],
+                "controls": [
+                  {
+                    "default": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_default.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ]
+                    }
+                  },
+                  {
+                    "hover": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_hover.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ],
+                      "visible": false
+                    }
+                  },
+                  {
+                    "pressed": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_pressed.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ],
+                      "visible": false
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "b2": {
+                "type": "button",
+                "size": [
+                  300,
+                  44
+                ],
+                "controls": [
+                  {
+                    "default": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_default.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ]
+                    }
+                  },
+                  {
+                    "hover": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_hover.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ],
+                      "visible": false
+                    }
+                  },
+                  {
+                    "pressed": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_pressed.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ],
+                      "visible": false
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "b3": {
+                "type": "button",
+                "size": [
+                  300,
+                  44
+                ],
+                "controls": [
+                  {
+                    "default": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_default.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ]
+                    }
+                  },
+                  {
+                    "hover": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_hover.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ],
+                      "visible": false
+                    }
+                  },
+                  {
+                    "pressed": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_pressed.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ],
+                      "visible": false
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "b4": {
+                "type": "button",
+                "size": [
+                  300,
+                  44
+                ],
+                "controls": [
+                  {
+                    "default": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_default.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ]
+                    }
+                  },
+                  {
+                    "hover": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_hover.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ],
+                      "visible": false
+                    }
+                  },
+                  {
+                    "pressed": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_pressed.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ],
+                      "visible": false
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "b5": {
+                "type": "button",
+                "size": [
+                  300,
+                  44
+                ],
+                "controls": [
+                  {
+                    "default": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_default.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ]
+                    }
+                  },
+                  {
+                    "hover": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_hover.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ],
+                      "visible": false
+                    }
+                  },
+                  {
+                    "pressed": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_pressed.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ],
+                      "visible": false
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "kits_screen": {
+    "type": "panel",
+    "size": [
+      "100%",
+      "100%"
+    ],
+    "controls": [
+      {
+        "bg@sodium_ui.sodium_panel": {}
+      },
+      {
+        "logo@sodium_ui.sodium_logo": {
+          "offset": [
+            0,
+            18
+          ],
+          "size": [
+            96,
+            96
+          ]
+        }
+      },
+      {
+        "stack": {
+          "type": "stack_panel",
+          "orientation": "vertical",
+          "size": [
+            420,
+            500
+          ],
+          "anchor_from": "center",
+          "anchor_to": "center",
+          "controls": [
+            {
+              "t": {
+                "type": "label",
+                "text": "🎒 Edit Kit Layouts",
+                "font_size": 26,
+                "color": [
+                  1,
+                  1,
+                  1
+                ],
+                "shadow": true,
+                "text_alignment": "center"
+              }
+            },
+            {
+              "s": {
+                "type": "label",
+                "text": "Saved loadout = slot organization",
+                "font_size": 13,
+                "color": [
+                  0.85,
+                  0.92,
+                  1
+                ],
+                "shadow": true,
+                "text_alignment": "center"
+              }
+            },
+            {
+              "sp": {
+                "type": "panel",
+                "size": [
+                  420,
+                  10
+                ]
+              }
+            },
+            {
+              "b0": {
+                "type": "button",
+                "size": [
+                  300,
+                  44
+                ],
+                "controls": [
+                  {
+                    "default": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_default.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ]
+                    }
+                  },
+                  {
+                    "hover": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_hover.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ],
+                      "visible": false
+                    }
+                  },
+                  {
+                    "pressed": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_pressed.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ],
+                      "visible": false
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "b1": {
+                "type": "button",
+                "size": [
+                  300,
+                  44
+                ],
+                "controls": [
+                  {
+                    "default": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_default.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ]
+                    }
+                  },
+                  {
+                    "hover": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_hover.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ],
+                      "visible": false
+                    }
+                  },
+                  {
+                    "pressed": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_pressed.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ],
+                      "visible": false
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "b2": {
+                "type": "button",
+                "size": [
+                  300,
+                  44
+                ],
+                "controls": [
+                  {
+                    "default": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_default.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ]
+                    }
+                  },
+                  {
+                    "hover": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_hover.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ],
+                      "visible": false
+                    }
+                  },
+                  {
+                    "pressed": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_pressed.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ],
+                      "visible": false
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "b3": {
+                "type": "button",
+                "size": [
+                  300,
+                  44
+                ],
+                "controls": [
+                  {
+                    "default": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_default.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ]
+                    }
+                  },
+                  {
+                    "hover": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_hover.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ],
+                      "visible": false
+                    }
+                  },
+                  {
+                    "pressed": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_pressed.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ],
+                      "visible": false
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "b4": {
+                "type": "button",
+                "size": [
+                  300,
+                  44
+                ],
+                "controls": [
+                  {
+                    "default": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_default.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ]
+                    }
+                  },
+                  {
+                    "hover": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_hover.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ],
+                      "visible": false
+                    }
+                  },
+                  {
+                    "pressed": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_pressed.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ],
+                      "visible": false
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "b5": {
+                "type": "button",
+                "size": [
+                  300,
+                  44
+                ],
+                "controls": [
+                  {
+                    "default": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_default.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ]
+                    }
+                  },
+                  {
+                    "hover": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_hover.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ],
+                      "visible": false
+                    }
+                  },
+                  {
+                    "pressed": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_pressed.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ],
+                      "visible": false
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "admin_screen": {
+    "type": "panel",
+    "size": [
+      "100%",
+      "100%"
+    ],
+    "controls": [
+      {
+        "bg@sodium_ui.sodium_panel": {}
+      },
+      {
+        "logo@sodium_ui.sodium_logo": {
+          "offset": [
+            0,
+            18
+          ],
+          "size": [
+            96,
+            96
+          ]
+        }
+      },
+      {
+        "stack": {
+          "type": "stack_panel",
+          "orientation": "vertical",
+          "size": [
+            420,
+            500
+          ],
+          "anchor_from": "center",
+          "anchor_to": "center",
+          "controls": [
+            {
+              "t": {
+                "type": "label",
+                "text": "🛡 Sodium Admin",
+                "font_size": 26,
+                "color": [
+                  1,
+                  1,
+                  1
+                ],
+                "shadow": true,
+                "text_alignment": "center"
+              }
+            },
+            {
+              "s": {
+                "type": "label",
+                "text": "Customize EVERYTHING",
+                "font_size": 13,
+                "color": [
+                  0.85,
+                  0.92,
+                  1
+                ],
+                "shadow": true,
+                "text_alignment": "center"
+              }
+            },
+            {
+              "sp": {
+                "type": "panel",
+                "size": [
+                  420,
+                  10
+                ]
+              }
+            },
+            {
+              "b0": {
+                "type": "button",
+                "size": [
+                  300,
+                  44
+                ],
+                "controls": [
+                  {
+                    "default": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_default.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ]
+                    }
+                  },
+                  {
+                    "hover": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_hover.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ],
+                      "visible": false
+                    }
+                  },
+                  {
+                    "pressed": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_pressed.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ],
+                      "visible": false
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "b1": {
+                "type": "button",
+                "size": [
+                  300,
+                  44
+                ],
+                "controls": [
+                  {
+                    "default": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_default.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ]
+                    }
+                  },
+                  {
+                    "hover": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_hover.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ],
+                      "visible": false
+                    }
+                  },
+                  {
+                    "pressed": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_pressed.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ],
+                      "visible": false
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "b2": {
+                "type": "button",
+                "size": [
+                  300,
+                  44
+                ],
+                "controls": [
+                  {
+                    "default": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_default.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ]
+                    }
+                  },
+                  {
+                    "hover": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_hover.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ],
+                      "visible": false
+                    }
+                  },
+                  {
+                    "pressed": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_pressed.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ],
+                      "visible": false
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "b3": {
+                "type": "button",
+                "size": [
+                  300,
+                  44
+                ],
+                "controls": [
+                  {
+                    "default": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_default.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ]
+                    }
+                  },
+                  {
+                    "hover": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_hover.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ],
+                      "visible": false
+                    }
+                  },
+                  {
+                    "pressed": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_pressed.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ],
+                      "visible": false
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "b4": {
+                "type": "button",
+                "size": [
+                  300,
+                  44
+                ],
+                "controls": [
+                  {
+                    "default": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_default.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ]
+                    }
+                  },
+                  {
+                    "hover": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_hover.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ],
+                      "visible": false
+                    }
+                  },
+                  {
+                    "pressed": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_pressed.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ],
+                      "visible": false
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "b5": {
+                "type": "button",
+                "size": [
+                  300,
+                  44
+                ],
+                "controls": [
+                  {
+                    "default": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_default.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ]
+                    }
+                  },
+                  {
+                    "hover": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_hover.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ],
+                      "visible": false
+                    }
+                  },
+                  {
+                    "pressed": {
+                      "type": "image",
+                      "texture": "textures/ui/sodium/button_pressed.png",
+                      "size": [
+                        "100%",
+                        "100%"
+                      ],
+                      "visible": false
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

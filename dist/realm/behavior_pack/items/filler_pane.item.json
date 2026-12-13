@@ -1,0 +1,25 @@
+{
+  "format_version": "1.20.10",
+  "minecraft:item": {
+    "description": {
+      "identifier": "sodium:filler_pane",
+      "menu_category": {
+        "category": "equipment",
+        "group": "item.sodium_menu"
+      }
+    },
+    "components": {
+      "minecraft:icon": {
+        "texture": "filler_pane"
+      },
+      "minecraft:display_name": {
+        "value": "§7· SodiumPvP ·"
+      },
+      "minecraft:max_stack_size": 1,
+      "minecraft:hand_equipped": true,
+      "minecraft:creative_menu": {
+        "category": "items"
+      }
+    }
+  }
+}
