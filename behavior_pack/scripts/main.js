@@ -249,7 +249,7 @@ async function rankingsMenu(p){
 }
 async function settingsMenu(p){
   const d=loadData(p), s=d.settings;
-  const f=new ModalFormData().title("⚙ Settings")
+  const f=new ModalFormData().title("❄⚙ SodiumPvP · Settings")
     .toggle("Scoreboard sidebar", !!s.sidebar)
     .toggle("Title announcements", !!s.titles)
     .toggle("Snow particles & effects", !!s.particles)
@@ -335,13 +335,13 @@ async function adminMenu(p){
   if(pick===0){ buildLobby(); tell(p,"Lobby building… (finished in a few seconds)"); }
   else if(pick===1){ for(const a of ARENAS) buildArena(a); tell(p,"Arenas building…"); }
   else if(pick===2){
-    const mf=new ModalFormData().title("Freeze player").textField("Player name","name");
+    const mf=new ModalFormData().title("❄ SodiumPvP · Freeze player").textField("Player name","name");
     const mr=await mf.show(p); if(mr.canceled) return;
     const name=mr.formValues[0]; const t=playerByName(name); if(!t){ tell(p,"Player not online."); return; }
     if(frozen.has(name)){ frozen.delete(name); tell(p,`Unfroze ${name}.`); } else { frozen.add(name); tell(p,`Froze ${name}.`); }
   }
   else if(pick===3){
-    const mf=new ModalFormData().title("Set tier").textField("Player name","name").dropdown("Kit",KIT_NAMES).dropdown("Tier",TIERS);
+    const mf=new ModalFormData().title("❄ SodiumPvP · Set tier").textField("Player name","name").dropdown("Kit",KIT_NAMES).dropdown("Tier",TIERS);
     const mr=await mf.show(p); if(mr.canceled) return;
     const t=playerByName(mr.formValues[0]); if(!t){ tell(p,"Player not online."); return; }
     const d=loadData(t), kit=KIT_NAMES[mr.formValues[1]], tier=TIERS[mr.formValues[2]];
@@ -350,18 +350,18 @@ async function adminMenu(p){
     tell(p,`Set ${t.name} ${kit} tier to ${tier}.`);
   }
   else if(pick===4){
-    const mf=new ModalFormData().title("Reset stats").textField("Player name","name");
+    const mf=new ModalFormData().title("❄ SodiumPvP · Reset stats").textField("Player name","name");
     const mr=await mf.show(p); if(mr.canceled) return;
     const t=playerByName(mr.formValues[0]); if(!t){ tell(p,"Player not online."); return; }
     saveData(t,defaultData()); applyNameTag(t); tell(p,`Reset stats for ${t.name}.`);
   }
   else if(pick===5){
-    const mf=new ModalFormData().title("Broadcast").textField("Message","Hello SodiumPvP!");
+    const mf=new ModalFormData().title("❄ SodiumPvP · Broadcast").textField("Message","Hello SodiumPvP!");
     const mr=await mf.show(p); if(mr.canceled) return;
     world.sendMessage("§6📢 SodiumPvP §7| §f"+mr.formValues[0]);
   }
   else if(pick===6){
-    const mf=new ModalFormData().title("Anti-cheat lite")
+    const mf=new ModalFormData().title("❄ SodiumPvP · Anti-cheat lite")
       .toggle("Reach check", !!cfg.ac_reach).toggle("Pearl-spam check", !!cfg.ac_pearl)
       .toggle("Kill-aura suspect log", !!cfg.ac_aura).toggle("Auto-freeze on flag", !!cfg.ac_freeze);
     const mr=await mf.show(p); if(mr.canceled) return;
@@ -374,7 +374,7 @@ async function adminMenu(p){
   }
   else if(pick===8){ queues.clear(); for(const pl of world.getPlayers()) if(!inMatch.has(pl.name)&&!inFFA.has(pl.name)) giveLobbyHotbar(pl); tell(p,"All queues cleared."); }
   else if(pick===9){
-    const mf=new ModalFormData().title("Add admin").textField("Player name (exact)","name");
+    const mf=new ModalFormData().title("❄ SodiumPvP · Add admin").textField("Player name (exact)","name");
     const mr=await mf.show(p); if(mr.canceled) return;
     cfg.admins=cfg.admins||[]; if(!cfg.admins.includes(mr.formValues[0])) cfg.admins.push(mr.formValues[0]);
     saveConfig(cfg); tell(p,"Admin added: "+mr.formValues[0]);
