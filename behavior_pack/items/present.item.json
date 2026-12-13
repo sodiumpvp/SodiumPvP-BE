@@ -1,0 +1,30 @@
+{
+  "format_version": "1.20.10",
+  "minecraft:item": {
+    "description": {
+      "identifier": "sodium:present",
+      "menu_category": {
+        "category": "equipment",
+        "group": "item.sodium_menu"
+      }
+    },
+    "components": {
+      "minecraft:icon": {
+        "texture": "present"
+      },
+      "minecraft:display_name": {
+        "value": "🎁 Present Backpack"
+      },
+      "minecraft:max_stack_size": 1,
+      "minecraft:hand_equipped": false,
+      "minecraft:creative_menu": {
+        "category": "items"
+      },
+      "minecraft:wearable": {
+        "slot": "slot.armor.chest",
+        "protection": 0,
+        "enchantable_slot": "slot.armor.chest"
+      }
+    }
+  }
+}

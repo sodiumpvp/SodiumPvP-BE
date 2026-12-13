@@ -3,7 +3,7 @@
 import { world, system, ItemStack, GameMode, EnchantmentType } from "@minecraft/server";
 import { ActionFormData, ModalFormData, MessageFormData } from "@minecraft/server-ui";
 import { KITS, KIT_NAMES, ARENAS, TIERS, tierForPoints } from "./kits.js";
-import { buildLobby, buildArena, ARENA_SPOTS, LOBBY_SPOT } from "./arenas.js";
+import { buildLobby, buildArena, ARENA_SPOTS, LOBBY_SPOT, SNOW_PAD } from "./arenas.js";
 
 const PREFIX="§6❄ SodiumPvP §7| §f";
 const queues=new Map();        // key -> [playerName]
@@ -15,7 +15,9 @@ const frozen=new Set();        // admin-frozen names
 const parties=new Map();       // leaderName -> [memberNames]
 const partyOf=new Map();       // memberName -> leaderName
 const invites=new Map();       // targetName -> [leaderName]
-const musicOn=new Set();       // players currently hearing lobby music
+const musicOn=new Set();
+const snowPadPlayers=new Set(); // names currently in survival on the snowman build pad
+let tourney=null; // {round, pairs:[[a,b]...], wins:[names], kit}       // players currently hearing lobby music
 const aiwfcNext=new Map();     // playerName -> {tick, idx} lobby song playlist loop state
 // 🎵 Lobby song loop playlist — add a song: drop OGG in resource_pack/sounds/music/, register it in sound_definitions.json, add a row here (ticks = seconds x 20).
 const LOBBY_SONGS=[
@@ -69,6 +71,7 @@ function overallTier(d){ return tierForPoints(overallPoints(d)); }
 const TIER_THRESH={LT5:0,HT5:30,LT4:70,HT4:120,LT3:180,HT3:270,LT2:380,HT2:520,LT1:700,HT1:900};
 function hasLT3d(d){ return TIERS.indexOf(overallTier(d))>=TIERS.indexOf("LT3"); }
 function hasLT3(p){ try{ return hasLT3d(loadData(p)); }catch(e){ return false; } }
+function tierAtLeast(d,t){ return TIERS.indexOf(overallTier(d))>=TIERS.indexOf(t); }
 function nextTierInfo(pts){ const cur=tierForPoints(pts), idx=TIERS.indexOf(cur); if(idx>=TIERS.length-1) return null; const next=TIERS[idx+1]; return {next, need:TIER_THRESH[next]-pts}; }
 function progressText(pts){ const n=nextTierInfo(pts); return n?`§7(${pts}pts · ${n.need} to ${n.next})`:`§7(${pts}pts · MAX §6HT1§7)`; }
 function displayName(p){ try{ const d=loadData(p); if(hasLT3d(d)&&d.nickColor) return d.nickColor+p.name+"§r"; }catch(e){} return p.name; }
@@ -201,6 +204,7 @@ function startMatch(players,mode,kit,size,bo3){
     snd(p,"note.pling");
   });
   world.sendMessage(PREFIX+`§e${players.map(x=>x.name).join(" §7vs §e")} §7— §f${kit} ${size}v${size} (${arena})`);
+  return id;
 }
 function resetRound(m){
   const spot=ARENA_SPOTS[m.arena];
@@ -248,7 +252,46 @@ function endMatch(m,winningTeam,reason){
       }
     });
   });
+  const tourneyWinner=m.tourney?m.teams[winningTeam][0]:null;
   matches.delete(m.id);
+  if(tourneyWinner) system.runTimeout(()=>tourneyAdvance(tourneyWinner),30);
+}
+function tourneyStart(p){
+  if(tourney){ tell(p,"§cA tournament is already running."); return; }
+  const entrants=world.getPlayers().filter(x=>!inMatch.has(x.name)&&!inFFA.has(x.name)&&!inPvB.has(x.name)).slice(0,8).map(x=>x.name);
+  if(entrants.length<4){ tell(p,"§cTournament needs at least 4 players in the lobby (not in a match). Found: "+entrants.length); return; }
+  tourney={round:1,pairs:[],wins:[],kit:"Sword"};
+  const list=[...entrants]; for(let i=0;i<3;i++){ const a=list.splice(Math.floor(Math.random()*list.length),1)[0]; list.unshift(a); }
+  for(let i=0;i<list.length;i+=2) if(list[i+1]) tourney.pairs.push([list[i],list[i+1]]);
+  world.sendMessage(PREFIX+"§6🏆 TOURNAMENT START! §f"+entrants.length+" players · Sword kit · single elimination. Good luck everyone!");
+  tourneyNextPair();
+}
+function tourneyNextPair(){
+  if(!tourney.pairs.length){
+    if(tourney.wins.length===1){
+      const champ=tourney.wins[0]; tourney=null;
+      world.sendMessage(PREFIX+"§6🏆🏆 TOURNAMENT CHAMPION: §e"+champ+" §6🏆🏆");
+      for(const pl of world.getPlayers()){ burst(pl); snd(pl,"random.levelup"); }
+      const cp=playerByName(champ); if(cp){ const d=loadData(cp); d.kills=(d.kills||0)+5; saveData(cp,d); tell(cp,"§6🏆 Tournament Champion reward: +5 kills recorded. Merry Christmas, champ!"); }
+      return;
+    }
+    tourney.round++; tourney.pairs=[];
+    for(let i=0;i<tourney.wins.length;i+=2) if(tourney.wins[i+1]) tourney.pairs.push([tourney.wins[i],tourney.wins[i+1]]);
+    tourney.wins=[];
+    world.sendMessage(PREFIX+"§6🏆 Tournament — Round "+tourney.round+"! Remaining: "+tourney.pairs.flat().join(", "));
+  }
+  const [a,b]=tourney.pairs.shift();
+  const pa=playerByName(a), pb=playerByName(b);
+  if(!pa||!pb){ world.sendMessage(PREFIX+"§cTournament: "+(!pa?a:b)+" went offline — opponent advances."); tourneyAdvance(!pa?b:a); return; }
+  const id=startMatch([pa,pb],"Tournament","Sword",1,false);
+  const mm=matches.get(id); if(mm) mm.tourney=true;
+  world.sendMessage(PREFIX+"§e🏆 Tournament R"+tourney.round+": §f"+a+" §7vs §f"+b);
+}
+function tourneyAdvance(winner){
+  if(!tourney) return;
+  tourney.wins.push(winner);
+  world.sendMessage(PREFIX+"§a🏆 "+winner+" advances! §7(Tournament)");
+  system.runTimeout(()=>{ if(tourney) tourneyNextPair(); },40);
 }
 function forfeit(p){
   const id=inMatch.get(p.name); if(!id){ tell(p,"Not in a match."); return; }
@@ -423,15 +466,18 @@ async function profileMenu(p){
 }
 async function cosmeticsMenu(p){
   const d=loadData(p);
-  if(!hasLT3d(d)){ tell(p,"§c🎨 Cosmetics need §6LT3+ §7(overall tier). Keep winning — you're §f["+overallTier(d)+"] §7now."); snd(p,"note.bass"); return; }
-  const f=new ActionFormData().title("🎨 Cosmetics · LT3+").body(SNOW_HDR+"§6🎨 Your LT3+ cosmetics\n§7Nickname colour, kill effect, sprint trail, aura & custom kill message:");
+  const lt3=hasLT3d(d), ot=overallTier(d);
+  const f=new ActionFormData().title("🎨 Cosmetics · LT3+").body(SNOW_HDR+"§6🎨 Cosmetics — earn by rank!\n§7Your overall tier: §f["+ot+"]§7\n§7LT3+ colour/effects · HT3+ 🎅 Santa Hat · HT1 🎁 Present:");
   f.button("Nickname Colour: "+(d.nickColor?"set":"none"), UI+"icon_layout.png");
   f.button("Kill Effect: "+(d.killEffect||"snow"), UI+"icon_ffa.png");
   f.button("Sprint Trail: "+(d.trail?"ON":"OFF"), UI+"icon_ffa.png");
   f.button("Aura: "+(d.aura||"none"), UI+"icon_ffa.png");
   f.button("Custom Kill Message", UI+"icon_tier.png");
+  f.button(tierAtLeast(d,"HT3")?"🎅 Santa Hat — HT3+ (wearable!)":"🔒 🎅 Santa Hat — needs HT3+", UI+"icon_tier.png");
+  f.button(tierAtLeast(d,"HT1")?"🎁 Present Backpack — HT1 (wearable!)":"🔒 🎁 Present Backpack — needs HT1", UI+"icon_tier.png");
   const res=await f.show(p); if(res.canceled) return;
   const dd=loadData(p);
+  if(res.selection<5&&!lt3){ tell(p,"§c🎨 That cosmetic needs §6LT3+§7. You're §f["+ot+"]§7 — keep winning!"); snd(p,"note.bass"); return; }
   if(res.selection===0){
     const cols=[["Off",""],["§cRed","§c"],["§6Gold","§6"],["§aGreen","§a"],["§bAqua","§b"],["§dPink","§d"],["§fWhite","§f"]];
     const cf=new ActionFormData().title("Nickname Colour");
@@ -453,6 +499,12 @@ async function cosmeticsMenu(p){
     auras.forEach(a=>af.button(a[0], UI+"icon_ffa.png"));
     const ar=await af.show(p); if(ar.canceled) return;
     dd.aura=auras[ar.selection][1]; saveData(p,dd); tell(p,"Aura: "+dd.aura); return;
+  }
+  if(res.selection===5||res.selection===6){
+    const wantTier=res.selection===5?"HT3":"HT1", item=res.selection===5?"sodium:santa_hat":"sodium:present", label=res.selection===5?"Santa Hat":"Present Backpack";
+    const dd2=loadData(p);
+    if(!tierAtLeast(dd2,wantTier)){ tell(p,"§c🔒 "+label+" needs overall §6"+wantTier+"§7. You're §f["+overallTier(dd2)+"]§7."); snd(p,"note.bass"); return; }
+    cmd(p,"give @s "+item+" 1"); tell(p,"§6🎁 "+label+" earned! §7Drag it onto your head/chest armour slot to wear it."); snd(p,"random.levelup"); return;
   }
   const mf=new ModalFormData().title("Custom Kill Message").textField("Shown when you get a kill (e.g. ☃ Frostbitten!)", dd.killMsg||"");
   const mr=await mf.show(p); if(mr.canceled) return;
@@ -632,8 +684,8 @@ async function adminMenu(p){
   const cfg=adminConfig();
   const f=new ActionFormData().title("🛡 Sodium Admin")
     .body(SNOW_HDR+"§c🛡 Sodium Admin\n§7Customize EVERYTHING: lobby & arenas, ranks, freeze, broadcast, anti-cheat, scoreboard, queue control.");
-  ["🏗 Build / Rebuild Lobby","⚔ Build / Rebuild Arenas","❄ Freeze / Unfreeze player","🏆 Set player tier (kit)","🔄 Reset player stats","📢 Broadcast message","🛡 Anti-cheat lite toggles","📊 Scoreboard lines on/off","🧹 Clear all queues","🏅 Add admin (by name)","📋 Server status"]
-    .forEach((b,i)=>f.button(b, UI+["icon_build.png","icon_build.png","icon_freeze.png","icon_tier.png","icon_rematch.png","icon_broadcast.png","icon_admin.png","icon_rankings.png","icon_clear.png","icon_admin.png","icon_status.png"][i]));
+  ["🏗 Build / Rebuild Lobby","⚔ Build / Rebuild Arenas","❄ Freeze / Unfreeze player","🏆 Set player tier (kit)","🔄 Reset player stats","📢 Broadcast message","🛡 Anti-cheat lite toggles","📊 Scoreboard lines on/off","🧹 Clear all queues","🏅 Add admin (by name)","📋 Server status","🏆 Start Tournament (Sword)","⛄ Snowman Zone on/off"]
+    .forEach((b,i)=>f.button(b, UI+["icon_build.png","icon_build.png","icon_freeze.png","icon_tier.png","icon_rematch.png","icon_broadcast.png","icon_admin.png","icon_rankings.png","icon_clear.png","icon_admin.png","icon_status.png","icon_tier.png","icon_ffa.png"][i]));
   const res=await f.show(p); if(res.canceled) return;
   const pick=res.selection;
   if(pick===0){ buildLobby(); tell(p,"Lobby building… (finished in a few seconds)"); }
@@ -686,6 +738,12 @@ async function adminMenu(p){
   else if(pick===10){
     let qn=0; queues.forEach(q=>qn+=q.length);
     tell(p,`Online: ${world.getPlayers().length} · In queue: ${qn} · Matches: ${matches.size} · FFA: ${inFFA.size} · Frozen: ${[...frozen].join(", ")||"none"}`);
+  }
+  else if(pick===11){ tourneyStart(p); }
+  else if(pick===12){
+    cfg.snowZone=cfg.snowZone!==true; saveConfig(cfg);
+    if(!cfg.snowZone){ for(const n of snowPadPlayers){ const pl=playerByName(n); if(pl){ try{ pl.setGameMode(GameMode.adventure); }catch(e){} } } snowPadPlayers.clear(); }
+    tell(p,"⛄ Snowman Building Zone "+(cfg.snowZone?"ON — step on the snow pad (south-west lobby) to get Survival + snow blocks!":"OFF."));
   }
 }
 
@@ -751,6 +809,11 @@ system.runInterval(()=>{
     }
     if(cfg.sidebarEnabled!==false){ const d=loadData(p); if(d.settings.sidebar) sbSet(p,d); }
     { const dd=loadData(p); const inPlay=inMatch.has(p.name)||inFFA.has(p.name);
+      { try{ const cfgNow=adminConfig(); const loc2=p.location;
+          const onPad=cfgNow.snowZone&&!inMatch.has(p.name)&&!inFFA.has(p.name)&&!inPvB.has(p.name)&&loc2.x>=SNOW_PAD.x1&&loc2.x<=SNOW_PAD.x2&&loc2.z>=SNOW_PAD.z1&&loc2.z<=SNOW_PAD.z2&&loc2.y>=SNOW_PAD.y&&loc2.y<SNOW_PAD.y+8;
+          if(onPad&&!snowPadPlayers.has(p.name)){ snowPadPlayers.add(p.name); try{ p.setGameMode(GameMode.survival); }catch(e){} cmd(p,"give @s minecraft:snow_block 64"); cmd(p,"give @s minecraft:pumpkin 1"); cmd(p,"give @s minecraft:carrot 1"); tell(p,"§6\u26c4 Snowman Zone! §fBuild your snowman \u2014 step off the pad when done."); snd(p,"note.pling"); }
+          else if(!onPad&&snowPadPlayers.has(p.name)){ snowPadPlayers.delete(p.name); try{ p.setGameMode(GameMode.adventure); }catch(e){} }
+        }catch(e){} }
       if(inPlay&&dd.aura&&dd.aura!=="none"&&stg(p).particles!==false){ const l=p.location; burstAt(p.dimension,{x:l.x,y:l.y+1,z:l.z},dd.aura); }
       if(inPlay&&dd.trail&&hasLT3d(dd)&&stg(p).particles!==false){ const v=safe(()=>p.getVelocity()); if(v){ const sp=Math.sqrt(v.x*v.x+v.z*v.z); if(sp>0.12){ const l=p.location; burstAt(p.dimension,{x:l.x,y:l.y+0.3,z:l.z},"snow"); } } }
       // 🎵 Lobby song loop — playlist loops in the lobby for everyone (per-player, respects the Sounds setting)

@@ -4,6 +4,7 @@ function dc(c){ try{ world.getDimension("overworld").runCommand(c); }catch(e){} 
 function fill(x1,y1,z1,x2,y2,z2,b){ dc(`fill ${x1} ${y1} ${z1} ${x2} ${y2} ${z2} ${b}`); }
 function setb(x,y,z,b){ dc(`setblock ${x} ${y} ${z} ${b}`); }
 export const LOBBY_SPOT={x:0,y:72,z:8};
+export const SNOW_PAD={x1:-36,x2:-21,z1:20,z2:35,y:72}; // Build-the-Snowman building zone (south-west lobby)
 // Arena anchor points (well away from lobby island). a/b = team spawns; x/z/y = arena center reference.
 export const ARENA_SPOTS={
  "Frostbite Peaks":{x:600,y:70,z:0, a:{x:585,y:72,z:0}, b:{x:615,y:72,z:0}},
@@ -90,6 +91,11 @@ export function buildLobby(){
   // clouds ring
   for(let i=0;i<16;i++){ const ang=i*Math.PI/8; const cx2=Math.round(Math.cos(ang)*68), cz2=Math.round(Math.sin(ang)*68);
     fill(cx2-3,86,cz2-2,cx2+3,86,cz2+2,"minecraft:white_concrete"); }
+  // ⛄ Build-the-Snowman building pad (south-west): Survival + snow blocks when the Admin toggle is ON
+  fill(SNOW_PAD.x1,72,SNOW_PAD.z1,SNOW_PAD.x2,72,SNOW_PAD.z2,"minecraft:snow_block");
+  for(let x=SNOW_PAD.x1;x<=SNOW_PAD.x2;x++){ setb(x,72,SNOW_PAD.z1,"sodium:candy_cane_block"); setb(x,72,SNOW_PAD.z2,"sodium:candy_cane_block"); }
+  for(let z=SNOW_PAD.z1;z<=SNOW_PAD.z2;z++){ setb(SNOW_PAD.x1,72,z,"sodium:candy_cane_block"); setb(SNOW_PAD.x2,72,z,"sodium:candy_cane_block"); }
+  for(const [cx,cz] of [[SNOW_PAD.x1,SNOW_PAD.z1],[SNOW_PAD.x2,SNOW_PAD.z1],[SNOW_PAD.x1,SNOW_PAD.z2],[SNOW_PAD.x2,SNOW_PAD.z2]]){ fill(cx,73,cz,cx,76,cz,"sodium:candy_cane_pole"); setb(cx,77,cz,"sodium:ornament_block"); }
   // floating SODIUMPVP logo in the air above the plaza
   buildLogo(0,118,0,1,"minecraft:packed_ice",2);
   dc("setworldspawn 0 72 8");

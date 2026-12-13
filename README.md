@@ -73,3 +73,10 @@ This was built and syntax-validated in a workspace (no Minecraft client). First 
 - ⛄ **Build-the-Snowman** host NPC + 🎄 **Monthly Podium** NPCs at spawn (most wins this month) · 🎅 **Christmas Day Midnight Event**
 - 🎄 **All I Want For Christmas Is You** looped in the lobby for everyone (starts on entering the lobby, stops in matches), also playable from the 🎵 Music item and during the Christmas Day Midnight Event
 - 🎵 Lobby song-loop playlist (planned): All I Want For Christmas Is You ✅ · Snowman – Sia ✅ · Last Christmas – Wham! ✅ · Santa Tell Me – Ariana Grande ✅
+
+## Latest batch (Dec 2026)
+- ⛄ **Build-the-Snowman zone** — snow pad in the south-west lobby (candy-cane border). Admin UI toggle **Snowman Zone on/off**; step on the pad → Survival + snow blocks/pumpkin/carrot, step off → Adventure.
+- 🏆 **Tournament mode** — Admin UI **Start Tournament (Sword)**: takes up to 8 lobby players, single-elimination bracket, winner advances automatically, champion announced server-wide with fireworks + bonus kills.
+- 🍪 **Gingerbread logo LOCKED** — final version is `docs/scoreboard-gingerbread-logo-FINAL.png` (v7, realistic cookie letters). No more logo revisions.
+- 💎 **Crystal PvP confirmed McTier** — ranked-eligible kit in the McTier list (final call locked).
+- 🎅🎁 **Rank cosmetics (wearable items)** — earned by overall tier in Profile → Cosmetics: 🎅 **Santa Hat at HT3+**, 🎁 **Present Backpack at HT1** (wearable armour-slot items). LT3+ menu cosmetics unchanged.
