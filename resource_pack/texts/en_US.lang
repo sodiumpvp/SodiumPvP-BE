@@ -8,6 +8,7 @@ item.sodium:filler_pane.name=§7· SodiumPvP ·
 item.sodium:rematch.name=🔁 Rematch
 item.sodium:spectate_item.name=👁 Spectate
 item.sodium:queue_leave.name=✖ Leave Queue
+item.sodium:forfeit.name=🚩 Forfeit
 tile.sodium:candy_cane_pole.name=Candy Cane Pole
 tile.sodium:candy_cane_block.name=Candy Cane Block
 tile.sodium:gingerbread_block.name=Gingerbread Block
