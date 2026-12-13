@@ -434,4 +434,18 @@ system.runInterval(()=>{
     }
   }
 }, 20);
+
+// Auto-build lobby + arenas on first start (all hosts: World, Realm, Dedicated).
+let _spAutoBuilt = false;
+system.runInterval(() => {
+  if (_spAutoBuilt) return; _spAutoBuilt = true;
+  try {
+    if (!world.getDynamicProperty("sp_built")) {
+      buildLobby();
+      for (const a of ARENAS) buildArena(a);
+      world.setDynamicProperty("sp_built", "1");
+    }
+  } catch (e) {}
+}, 40);
+
 console.warn("[SodiumPvP-BE] Loaded. Hotbar-item menus active. Staff: !sodium");

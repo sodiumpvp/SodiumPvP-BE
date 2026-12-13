@@ -87,7 +87,8 @@ system.runInterval(() => {
 """
     marker = 'console.warn("[SodiumPvP-BE] Loaded.'
     assert marker in s
-    s = s.replace(marker, auto + '\n' + marker)
+    if "sp_built" not in s:
+        s = s.replace(marker, auto + '\n' + marker)
     open(p, "w").write(s)
 
 def main():
