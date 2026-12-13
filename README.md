@@ -28,7 +28,7 @@ needs the experimental toggles on some builds).
 ### First setup (admin, in-game)
 
 1. Join as OP (or tag yourself `sodium_admin`).
-2. Chat **`!sodium`** → **🏗 Build / Rebuild Lobby**, then **⚔ Build / Rebuild Arenas**.
+2. Type **`/sodium:admin`** (registered via the Custom Command Registry — it appears in command suggestions; `!sodium` chat still works as a fallback) → **🏗 Build / Rebuild Lobby**, then **⚔ Build / Rebuild Arenas**.
    (On a fresh world the lobby + arenas also auto-build on first load, and ticking areas +
    keepInventory are set automatically. Existing worlds get the Parkour / Bow Range structures
    added automatically on the next load — no rebuild needed for those.)
@@ -95,7 +95,7 @@ Via **Rankings → My Profile → 🎨 Cosmetics (LT3+)** — settings-tier cosm
 
 ## Admin — everything in one UI
 
-Players never type commands. Staff chat **`!sodium`** for the single Admin UI: rebuild
+Players never type commands. Staff run **`/sodium:admin`** (Custom Command Registry; `!sodium` fallback) for the single Admin UI: rebuild
 lobby/arenas, broadcast, clear, freeze, kit/queue controls, anti-cheat-lite toggles
 (reach / pearl-spam / killaura-suspect + staff log), tournament bracket, and server settings —
 it customizes everything.

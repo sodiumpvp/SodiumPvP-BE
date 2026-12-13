@@ -1,6 +1,6 @@
 // SodiumPvP-BE main script. Created by Lemon Code on behalf of SodiumPvP. Target Minecraft 26.70.
-// Players use HOTBAR ITEMS for everything. Staff use the single /sodium (chat "!sodium") Admin UI.
-import { world, system, ItemStack, GameMode, EnchantmentType } from "@minecraft/server";
+// Players use HOTBAR ITEMS for everything. Staff use the single /sodium:admin (Custom Command Registry) Admin UI; "!sodium" chat is a fallback.
+import { world, system, ItemStack, GameMode, EnchantmentType, EnchantmentTypes, CommandPermissionLevel } from "@minecraft/server";
 import { ActionFormData, ModalFormData, MessageFormData } from "@minecraft/server-ui";
 import { KITS, KIT_NAMES, ARENAS, TIERS, tierForPoints } from "./kits.js";
 import { buildLobby, buildArena, buildLobbyAddons, ARENA_SPOTS, LOBBY_SPOT, SNOW_PAD, PARKOUR_STEPS, PARKOUR_START, BOW_SPOT } from "./arenas.js";
@@ -90,11 +90,13 @@ function rankPrefix(p){ const d=loadData(p); return "§7[§6"+overallTier(d)+"§
 function applyNameTag(p){ safe(()=>{ const d=loadData(p); p.nameTag=rankPrefix(p)+((hasLT3d(d)&&d.nickColor)?d.nickColor+p.name+"§r":p.name); }); }
 
 // ---------- inventory helpers ----------
-const ENCH_MAP={Protection:"protection",Unbreaking:"unbreaking",Sharpness:"sharpness","Sweeping Edge":"sweepingEdge",Mending:"mending",Breach:"breach","Wind Burst":"windBurst",Density:"density",Efficiency:"efficiency",Power:"power",Piercing:"piercing","Fire Aspect":"fireAspect","Feather Falling":"featherFalling"};
+const ENCH_MAP={Protection:"protection",Unbreaking:"unbreaking",Sharpness:"sharpness","Sweeping Edge":"sweeping_edge",Mending:"mending",Breach:"breach","Wind Burst":"wind_burst",Density:"density",Efficiency:"efficiency",Power:"power",Piercing:"piercing","Fire Aspect":"fire_aspect","Feather Falling":"feather_falling"};
 function enchType(name){
-  // @minecraft/server exposes EnchantmentType members in camelCase (e.g. EnchantmentType.sharpness).
-  const key=ENCH_MAP[name]||(name.replace(/ /g,"").charAt(0).toLowerCase()+name.replace(/ /g,"").slice(1));
-  return EnchantmentType[key]||EnchantmentType[name]||null;
+  // @minecraft/server 2.x: EnchantmentType has no per-enchant statics; look up via EnchantmentTypes.get("minecraft:<id>").
+  const id=ENCH_MAP[name]||name.toLowerCase().replace(/ /g,"_");
+  try{ const t=EnchantmentTypes.get("minecraft:"+id); if(t) return t; }catch(e){}
+  try{ return new EnchantmentType("minecraft:"+id); }catch(e){}
+  return null;
 }
 function enchant(stack, ench){
   if(!ench) return stack;
@@ -782,9 +784,32 @@ function sbSet(p,d){
   try{ p.onScreenDisplay.setActionBar("§6["+overallTier(d)+"] §f"+p.name+"  §a"+(d.kills||0)+"K §c"+(d.deaths||0)+"D §7· §a"+d.wins+"W §c"+d.losses+"L §7· Streak "+d.streak); }catch(e){}
 }
 
-// ---------- Admin UI: single command !sodium (staff only) ----------
+// ---------- Admin UI: single command /sodium:admin via Custom Command Registry (staff only) ----------
+// Registered properly (appears in command suggestions) instead of only parsing chat text.
+// permissionLevel Any + cheatsRequired:false so tagged/config admins work on Realms without
+// cheats; adminMenu()/isAdmin() still gate access inside the callback.
+try{
+  system.beforeEvents.startup.subscribe((ev)=>{
+    try{
+      ev.customCommandRegistry.registerCommand({
+        name: "sodium:admin",
+        description: "SodiumPvP Admin UI - staff only",
+        permissionLevel: CommandPermissionLevel.Any,
+        cheatsRequired: false
+      }, (origin)=>{
+        const p=origin && origin.sourceEntity;
+        if(p && p.typeId==="minecraft:player"){
+          if(isAdmin(p)){ adminMenu(p); return { status: 0, message: "Opening SodiumPvP Admin..." }; }
+          return { status: 1, message: "Staff only. (Tag yourself sodium_admin or be OP.)" };
+        }
+        return { status: 1, message: "Players only: run /sodium:admin in-game." };
+      });
+    }catch(err){ console.warn("[SodiumPvP-BE] /sodium:admin register failed: "+err); }
+  });
+}catch(err){ console.warn("[SodiumPvP-BE] startup hook unavailable: "+err); }
 function isAdmin(p){
   try{ if(p.hasTag("sodium_admin")) return true; }catch(e){}
+  try{ if(p.commandPermissionLevel>=CommandPermissionLevel.GameDirectors) return true; }catch(e){}
   try{ if(p.isOp && p.isOp()) return true; }catch(e){}
   try{ if(p.isOperator && p.isOperator()) return true; }catch(e){}
   const cfg=safe(()=>JSON.parse(world.getDynamicProperty("sp_config")||"{}"))||{};
@@ -896,7 +921,7 @@ world.beforeEvents.chatSend.subscribe(e=>{
   try{ const sender=e.sender; for(const other of world.getPlayers()){ if(other.name===sender.name) continue;
     const od=loadData(other); if((od.blocked||[]).includes(sender.name)){ e.cancel=true; tell(sender,"§cYour message was blocked — "+other.name+" has blocked you."); return; } } }catch(err){}
   const msg=(e.message||"").trim();
-  if(msg===" !sodium"||msg==="!sodium"||msg.toLowerCase()==="/sodium"||msg.toLowerCase()==="!sodium"){
+  if(msg===" !sodium"||msg==="!sodium"||msg.toLowerCase()==="/sodium"||msg.toLowerCase()==="!sodium"||msg.toLowerCase()==="/sodium:admin"){ // fallback if the registry command is unavailable
     e.cancel=true; adminMenu(e.sender);
   }
   // rank prefix in chat is handled by nameTag; camp protection: lobby players can't break/place (adventure mode set in toLobby)
@@ -986,4 +1011,4 @@ system.runInterval(() => {
   } catch (e) {}
 }, 40);
 
-console.warn("[SodiumPvP-BE] Loaded. Hotbar-item menus active. Staff: !sodium");
+console.warn("[SodiumPvP-BE] Loaded. Hotbar-item menus active. Staff: /sodium:admin (fallback !sodium)");
