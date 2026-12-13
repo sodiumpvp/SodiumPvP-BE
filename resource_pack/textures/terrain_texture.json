@@ -1,0 +1,62 @@
+{
+ "resource_pack_name": "SodiumPvP-BE",
+ "texture_name": "atlas.terrain",
+ "padding": 8,
+ "num_mip_levels": 4,
+ "texture_data": {
+  "candy_cane_pole": {
+   "textures": "textures/blocks/candy_cane_pole"
+  },
+  "candy_cane_block": {
+   "textures": "textures/blocks/candy_cane_block"
+  },
+  "candy_block": {
+   "textures": "textures/blocks/candy_block"
+  },
+  "gingerbread_block": {
+   "textures": "textures/blocks/gingerbread_block"
+  },
+  "gingerbread_trim": {
+   "textures": "textures/blocks/gingerbread_trim"
+  },
+  "holiday_light": {
+   "textures": "textures/blocks/holiday_light"
+  },
+  "garland_block": {
+   "textures": "textures/blocks/garland_block"
+  },
+  "ornament_block": {
+   "textures": "textures/blocks/ornament_block"
+  },
+  "wreath_block": {
+   "textures": "textures/blocks/wreath_block"
+  },
+  "lamppost": {
+   "textures": "textures/blocks/lamppost"
+  },
+  "snow_cap": {
+   "textures": "textures/blocks/snow_cap"
+  },
+  "icicle_block": {
+   "textures": "textures/blocks/icicle_block"
+  },
+  "frosted_glass": {
+   "textures": "textures/blocks/frosted_glass"
+  },
+  "ice_sculpture": {
+   "textures": "textures/blocks/ice_sculpture"
+  },
+  "present_block": {
+   "textures": "textures/blocks/present_block"
+  },
+  "present_small": {
+   "textures": "textures/blocks/present_small"
+  },
+  "present_large": {
+   "textures": "textures/blocks/present_large"
+  },
+  "market_stall_trim": {
+   "textures": "textures/blocks/market_stall_trim"
+  }
+ }
+}

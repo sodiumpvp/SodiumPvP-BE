@@ -1,0 +1,38 @@
+{
+  "texture_name": "atlas.items",
+  "texture_data": {
+    "snow_blade": {
+      "textures": "textures/items/snow_blade"
+    },
+    "trophy_cup": {
+      "textures": "textures/items/trophy_cup"
+    },
+    "crossed_swords": {
+      "textures": "textures/items/crossed_swords"
+    },
+    "rankings_chart": {
+      "textures": "textures/items/rankings_chart"
+    },
+    "settings_gear": {
+      "textures": "textures/items/settings_gear"
+    },
+    "kit_book": {
+      "textures": "textures/items/kit_book"
+    },
+    "filler_pane": {
+      "textures": "textures/items/filler_pane"
+    },
+    "forfeit_flag": {
+      "textures": "textures/items/forfeit_flag"
+    },
+    "rematch_arrows": {
+      "textures": "textures/items/rematch_arrows"
+    },
+    "spectate_eye": {
+      "textures": "textures/items/spectate_eye"
+    },
+    "queue_leave": {
+      "textures": "textures/items/queue_leave"
+    }
+  }
+}

@@ -1,0 +1,74 @@
+{
+ "sodium:candy_cane_pole": {
+  "textures": "candy_cane_pole",
+  "sound": "glass"
+ },
+ "sodium:candy_cane_block": {
+  "textures": "candy_cane_block",
+  "sound": "glass"
+ },
+ "sodium:candy_block": {
+  "textures": "candy_block",
+  "sound": "glass"
+ },
+ "sodium:gingerbread_block": {
+  "textures": "gingerbread_block",
+  "sound": "cloth"
+ },
+ "sodium:gingerbread_trim": {
+  "textures": "gingerbread_trim",
+  "sound": "cloth"
+ },
+ "sodium:holiday_light": {
+  "textures": "holiday_light",
+  "sound": "cloth"
+ },
+ "sodium:garland_block": {
+  "textures": "garland_block",
+  "sound": "cloth"
+ },
+ "sodium:ornament_block": {
+  "textures": "ornament_block",
+  "sound": "cloth"
+ },
+ "sodium:wreath_block": {
+  "textures": "wreath_block",
+  "sound": "cloth"
+ },
+ "sodium:lamppost": {
+  "textures": "lamppost",
+  "sound": "cloth"
+ },
+ "sodium:snow_cap": {
+  "textures": "snow_cap",
+  "sound": "cloth"
+ },
+ "sodium:icicle_block": {
+  "textures": "icicle_block",
+  "sound": "cloth"
+ },
+ "sodium:frosted_glass": {
+  "textures": "frosted_glass",
+  "sound": "cloth"
+ },
+ "sodium:ice_sculpture": {
+  "textures": "ice_sculpture",
+  "sound": "cloth"
+ },
+ "sodium:present_block": {
+  "textures": "present_block",
+  "sound": "cloth"
+ },
+ "sodium:present_small": {
+  "textures": "present_small",
+  "sound": "cloth"
+ },
+ "sodium:present_large": {
+  "textures": "present_large",
+  "sound": "cloth"
+ },
+ "sodium:market_stall_trim": {
+  "textures": "market_stall_trim",
+  "sound": "cloth"
+ }
+}

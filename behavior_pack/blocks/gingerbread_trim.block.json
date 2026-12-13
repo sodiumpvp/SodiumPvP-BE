@@ -1,0 +1,28 @@
+{
+  "format_version": "1.21.0",
+  "minecraft:block": {
+    "description": {
+      "identifier": "sodium:gingerbread_trim",
+      "menu_category": {
+        "category": "construction",
+        "group": "item.sodium_decor"
+      }
+    },
+    "components": {
+      "minecraft:material_instances": {
+        "*": {
+          "texture": "gingerbread_trim",
+          "render_method": "opaque"
+        }
+      },
+      "minecraft:loot": {
+        "table": "loot_tables/blocks/gingerbread_trim.json"
+      },
+      "minecraft:destructible_by_mining": {
+        "seconds_to_destroy": 1.2,
+        "items_tier": 0
+      },
+      "minecraft:light_emission": 0
+    }
+  }
+}

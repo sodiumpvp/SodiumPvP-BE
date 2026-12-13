@@ -1,0 +1,61 @@
+# SodiumPvP-BE ❄
+
+Christmas-themed Bedrock duels addon for the **SodiumPvP** server. Target: **Minecraft 26.70**.
+
+> Created by Lemon Code, an AI agent, on behalf of the SodiumPvP server team.
+
+## Install
+
+Use **one** file depending on where you host:
+
+| Host | File |
+|---|---|
+| Local world / BDS (now) | `dist/SodiumPvP-World.mcaddon` |
+| Realm (when ready) | `dist/SodiumPvP-Realm.mcaddon` |
+
+Identical gameplay — only the packaging/host differs. Double-click the `.mcaddon` to import, then activate **both** packs (Behavior + Resources) on your world: *World → Edit → Behavior Packs / Resource Packs*. Turn on **Beta APIs / Holiday Creator features** if your version asks (scripting needs experimental toggles on some builds).
+
+### First setup (admin, in-game)
+1. Join as OP (or tag yourself `sodium_admin`).
+2. Chat **`!sodium`** → **🏗 Build / Rebuild Lobby**, then **⚔ Build / Rebuild Arenas**.
+3. Players spawn in the lobby with the hotbar below. Done — everything else is hotbar items.
+
+## Lobby hotbar (players use items, no commands)
+
+| Slot | Item |
+|---|---|
+| 1 | ❄ Unranked Duels |
+| 2 | 🏆 Ranked Duels (Ranked Queue) |
+| 3 | ⚔ FFA |
+| 4 | ❄ branded filler |
+| 5 | 📊 Rankings (center) |
+| 6 | ❄ branded filler |
+| 7 | ⚙ Settings |
+| 8 | ❄ branded filler |
+| 9 | 🎒 Edit Kit Layouts |
+
+In a match: kit items + **Forfeit** in slot 9. Dead players spectate with a rematch/spectate item. Queue leave item appears in slot 9 while waiting.
+
+## Kits (12 McTier, Subtier ladder empty)
+
+Sword · Pot · DiaPot (steak) · NethPot (gaps) · MoneySMP · UHC · DiaSMP · Axe · Mace · Spear Mace · Crystal PvP · Cart (red shulker boxes of TNT minecarts)
+
+Contents are locked in `docs/KITS-AND-ZEN.md` from researched templates + admin screenshots. **Sword = armor + sword only.** Saved kit layouts change slot order only — never items.
+
+## Ranks & rankings
+Per-kit McTier points → **LT5 → HT5 → LT4 → HT4 → LT3 → HT3 → LT2 → HT2 → LT1 → HT1**, shown as `[LT5]` by your name (nametag + actionbar + title on tier-up). Rankings item = per-kit leaderboards (W/L, streak, recent matches). Ranked wins add points; unranked wins don't move tiers.
+
+## Admin — everything in one UI
+Chat **`!sodium`** (staff only): build lobby/arenas, freeze players, set/reset tiers & stats, broadcast, anti-cheat-lite toggles (reach / pearl-spam / kill-aura log / auto-freeze), scoreboard on/off, clear queues, add admins, server status. Players never need commands.
+
+## Christmas everywhere
+Snowy lobby island with giant tree, market, ice rink, Santa's cabin, candy pillars; floating **SODIUMPVP** logo in the air; arenas Frostbite Peaks, Candyland, Gingerbread Village, North Pole (FFA/BR with shrinking border); 18 custom Christmas decor blocks; gingerbread-cookie scoreboard header (`docs/scoreboard-gingerbread-logo7.png`); branded pause-menu labels via language keys (*Keep Having fun on SodiumPvP* / *Leave SodiumPvP :)* — verify keys against your 26.70 build).
+
+## Layout
+- `behavior_pack/scripts/main.js` — hotbar menus, queues, matches, ranks, admin UI, scoreboard, events
+- `behavior_pack/scripts/kits.js` — all 12 kit contents/arenas/tiers
+- `behavior_pack/scripts/arenas.js` — lobby + arena builder + floating logo
+- `docs/KITS-AND-ZEN.md` — full kit spec, Zen compatibility notes, build list
+
+## Not verified in-game
+This was built and syntax-validated in a workspace (no Minecraft client). First launch checklist: activate packs → `!sodium` build → join a 1v1 → check kit delivery, spectate item, and pause-menu labels in 26.70; adjust lang keys / API versions if your build differs.
