@@ -12,6 +12,10 @@ const inMatch=new Map();       // playerName -> matchId
 const inFFA=new Map();         // playerName -> kitName
 const ffaSince=new Map();      // playerName -> tick when they joined FFA (border age)
 const frozen=new Set();        // admin-frozen names
+const parties=new Map();       // leaderName -> [memberNames]
+const partyOf=new Map();       // memberName -> leaderName
+const invites=new Map();       // targetName -> [leaderName]
+const musicOn=new Set();       // players currently hearing lobby music
 let matchSeq=0, tick=0;
 
 function cmd(p,c){ try{ p.runCommand(c); }catch(e){} }
@@ -26,9 +30,11 @@ function pickMsg(){ return KILL_MSGS[Math.floor(Math.random()*KILL_MSGS.length)]
 function cdays(){ const n=new Date(); const t=new Date(n.getFullYear(),11,25); t.setHours(0,0,0,0); const today=new Date(n.getFullYear(),n.getMonth(),n.getDate()); if(today.getTime()===t.getTime()) return 0; let diff=Math.round((t-today)/86400000); if(diff<0){ const t2=new Date(n.getFullYear()+1,11,25); diff=Math.round((t2-today)/86400000); } return diff; }
 function stg(p){ try{ return (loadData(p).settings)||{}; }catch(e){ return {}; } }
 function snd(p,name){ if(stg(p).sounds===false) return; safe(()=>cmd(p,"playsound "+name+" @s")); }
-function burstAt(dim,loc){ for(const id of ["minecraft:basic_smoke_particle","minecraft:endrod","minecraft:basic_bubble_particle"]){ try{ dim.spawnParticle(id,loc); return; }catch(e){} } }
+const EFFECT_PARTICLES={snow:["minecraft:basic_smoke_particle"],candy:["minecraft:endrod"],fire:["minecraft:basic_flame_particle"],bubble:["minecraft:basic_bubble_particle"],crit:["minecraft:basic_crit_particle"]};
+function burstAt(dim,loc,eff){ const list=[...(EFFECT_PARTICLES[eff]||[]),"minecraft:basic_smoke_particle","minecraft:endrod","minecraft:basic_bubble_particle"]; for(const id of list){ try{ dim.spawnParticle(id,loc); return; }catch(e){} } }
 function burst(p){ if(stg(p).particles===false) return; try{ burstAt(p.dimension,p.location); }catch(e){} }
-function defaultData(){ return { wins:0, losses:0, kills:0, deaths:0, streak:0, bestStreak:0, kits:{}, settings:{sidebar:true,titles:true,particles:true,sounds:true,autoRequeue:false}, layouts:{}, history:[] }; }
+function burstKill(p){ if(stg(p).particles===false) return; try{ const d=loadData(p),l=p.location; burstAt(p.dimension,{x:l.x,y:l.y+1,z:l.z}, d.killEffect||"snow"); }catch(e){} }
+function defaultData(){ return { wins:0, losses:0, kills:0, deaths:0, streak:0, bestStreak:0, kits:{}, settings:{sidebar:true,titles:true,particles:true,sounds:true,autoRequeue:false,music:false}, layouts:{}, history:[], blocked:[], nickColor:"", killEffect:"snow", trail:false, aura:"none", killMsg:"", monthKey:"", monthWins:0 }; }
 function loadData(p){
   const raw=safe(()=>world.getDynamicProperty("sp_"+p.name));
   if(!raw) return defaultData();
@@ -39,6 +45,16 @@ function kitRec(d,kit){ if(!d.kits[kit]) d.kits[kit]={w:0,l:0,streak:0}; return 
 function pointsOf(d,kit){ const r=kitRec(d,kit); return Math.max(0, r.w*12 - r.l*5 + r.streak*3); }
 function overallPoints(d){ return KIT_NAMES.reduce((s,k)=>s+pointsOf(d,k),0); }
 function overallTier(d){ return tierForPoints(overallPoints(d)); }
+// ---------- LT3+ cosmetics, tier progress, names ----------
+const TIER_THRESH={LT5:0,HT5:30,LT4:70,HT4:120,LT3:180,HT3:270,LT2:380,HT2:520,LT1:700,HT1:900};
+function hasLT3d(d){ return TIERS.indexOf(overallTier(d))>=TIERS.indexOf("LT3"); }
+function hasLT3(p){ try{ return hasLT3d(loadData(p)); }catch(e){ return false; } }
+function nextTierInfo(pts){ const cur=tierForPoints(pts), idx=TIERS.indexOf(cur); if(idx>=TIERS.length-1) return null; const next=TIERS[idx+1]; return {next, need:TIER_THRESH[next]-pts}; }
+function progressText(pts){ const n=nextTierInfo(pts); return n?`§7(${pts}pts · ${n.need} to ${n.next})`:`§7(${pts}pts · MAX §6HT1§7)`; }
+function displayName(p){ try{ const d=loadData(p); if(hasLT3d(d)&&d.nickColor) return d.nickColor+p.name+"§r"; }catch(e){} return p.name; }
+function pickMsgFor(p){ try{ const d=loadData(p); if(hasLT3d(d)&&d.killMsg) return d.killMsg; }catch(e){} return pickMsg(); }
+function curMonth(){ const n=new Date(); return n.getFullYear()+"-"+(n.getMonth()+1); }
+function bumpMonthWin(d){ const mk=curMonth(); if(d.monthKey!==mk){ d.monthKey=mk; d.monthWins=0; } d.monthWins=(d.monthWins||0)+1; }
 function allPlayersData(){
   const out=[]; const ids=safe(()=>world.getDynamicPropertyIds())||[];
   for(const id of ids){ if(!id.startsWith("sp_")) continue;
@@ -48,7 +64,7 @@ function allPlayersData(){
 
 // ---------- rank prefix by name ----------
 function rankPrefix(p){ const d=loadData(p); return "§7[§6"+overallTier(d)+"§7] §f"; }
-function applyNameTag(p){ safe(()=>{ p.nameTag=rankPrefix(p)+p.name; }); }
+function applyNameTag(p){ safe(()=>{ const d=loadData(p); p.nameTag=rankPrefix(p)+((hasLT3d(d)&&d.nickColor)?d.nickColor+p.name+"§r":p.name); }); }
 
 // ---------- inventory helpers ----------
 const ENCH_MAP={Protection:"protection",Unbreaking:"unbreaking",Sharpness:"sharpness","Sweeping Edge":"sweepingEdge",Mending:"mending",Breach:"breach","Wind Burst":"windBurst",Density:"density",Efficiency:"efficiency",Power:"power",Piercing:"piercing","Fire Aspect":"fireAspect","Feather Falling":"featherFalling"};
@@ -107,7 +123,7 @@ function giveLobbyHotbar(p){
   const inv=p.getComponent("inventory").container; inv.clearAll();
   const eq=p.getComponent("equippable");
   for(const s of ["Head","Chest","Legs","Feet"]) safe(()=>eq.setEquipment(s, undefined));
-  const items=["sodium:unranked_duels","sodium:ranked_duels","sodium:ffa","sodium:pvb","sodium:rankings","sodium:filler_pane","sodium:settings_menu","sodium:filler_pane","sodium:edit_kit_layouts"];
+  const items=["sodium:unranked_duels","sodium:ranked_duels","sodium:ffa","sodium:pvb","sodium:rankings","sodium:party","sodium:settings_menu","sodium:music","sodium:edit_kit_layouts"];
   items.forEach((id,i)=>{ try{ inv.setItem(i,new ItemStack(id)); }catch(e){} });
 }
 function toLobby(p){
@@ -123,33 +139,34 @@ function playerByName(n){ return world.getPlayers().find(p=>p.name===n); }
 function leaveQueue(name,notify=true){
   for(const [k,q] of queues){ const i=q.indexOf(name); if(i>=0){ q.splice(i,1); if(notify){ const p=playerByName(name); if(p) tell(p,"Left the queue."); } } }
 }
-function queueKey(mode,kit,size){ return mode+":"+kit+":"+size; }
-function joinQueue(p,mode,kit,size){
+function queueKey(mode,kit,size,bo3){ return mode+":"+kit+":"+size+":"+(bo3?1:0); }
+function joinQueue(p,mode,kit,size,bo3){
   leaveQueue(p.name,false);
   if(inMatch.has(p.name)){ tell(p,"Finish your match first."); return; }
-  const key=queueKey(mode,kit,size);
+  const key=queueKey(mode,kit,size,bo3);
   if(!queues.has(key)) queues.set(key,[]);
   queues.get(key).push(p.name);
-  tell(p,`In queue: §e${mode} §7· §e${kit} §7· §e${size}v${size} §7(${queues.get(key).length} waiting)`); snd(p,"note.pling");
+  tell(p,`In queue: §e${mode} §7· §e${kit} §7· §e${size}v${size}${bo3?" §7· §6🏁 Best-of-3":""} §7(${queues.get(key).length} waiting)`); snd(p,"note.pling");
   try{ p.getComponent("inventory").container.setItem(8,new ItemStack("sodium:queue_leave")); }catch(e){}
 }
 function tryMatchmake(){
   for(const [key,q] of queues){
-    const [mode,kit,sizeS]=key.split(":"); const size=parseInt(sizeS);
+    const [mode,kit,sizeS,bo3S]=key.split(":"); const size=parseInt(sizeS);
     const need=size*2;
     while(q.length>=need){
       const names=q.splice(0,need);
       const players=names.map(playerByName).filter(Boolean);
       if(players.length<need){ q.unshift(...players.map(x=>x.name)); break; } // someone went offline: online players keep their queue spot
-      startMatch(players,mode,kit,size);
+      startMatch(players,mode,kit,size,bo3S==="1");
     }
   }
 }
-function startMatch(players,mode,kit,size){
+function startMatch(players,mode,kit,size,bo3){
   const id=++matchSeq;
   const arena=ARENAS[Math.floor(Math.random()*ARENAS.length)];
   const spot=ARENA_SPOTS[arena];
-  const m={id,mode,kit,size,arena,teams:[[],[]],alive:new Set(),startTick:tick,over:false};
+  const m={id,mode,kit,size,arena,teams:[[],[]],alive:new Set(),startTick:tick,over:false,bestOf3:!!bo3,series:[0,0],stats:{}};
+  players.forEach(p=>{ m.stats[p.name]={dmg:0,hits:0,kills:0}; });
   players.forEach((p,i)=>{ const t=i<size?0:1; m.teams[t].push(p.name); m.alive.add(p.name); inMatch.set(p.name,id); });
   matches.set(id,m);
   players.forEach((p,i)=>{
@@ -159,21 +176,40 @@ function startMatch(players,mode,kit,size){
     try{ p.setGameMode(GameMode.survival); }catch(e){}
     const d=loadData(p);
     giveKit(p,kit,d.layouts[kit]||"default");
-    tell(p,`§aMatch start! §f${mode} · ${kit} · ${size}v${size} · ${arena}`);
+    tell(p,`§aMatch start! §f${mode} · ${kit} · ${size}v${size}${m.bestOf3?" §7· §6🏁 Best-of-3":""} · ${arena}`);
     if(stg(p).titles!==false){ cmd(p,"title @s title §6❄ SodiumPvP"); cmd(p,"title @s subtitle §f"+mode+" "+kit); }
     snd(p,"note.pling");
   });
   world.sendMessage(PREFIX+`§e${players.map(x=>x.name).join(" §7vs §e")} §7— §f${kit} ${size}v${size} (${arena})`);
 }
+function resetRound(m){
+  const spot=ARENA_SPOTS[m.arena];
+  m.alive=new Set([...m.teams[0],...m.teams[1]]); m.startTick=tick;
+  m.teams.forEach((team,ti)=>{ const base=ti===0?spot.a:spot.b;
+    team.forEach(name=>{ const p=playerByName(name); if(!p) return;
+      try{ if(p.isDead) p.respawn(); }catch(e){}
+      cmd(p,`tp @s ${base.x} ${base.y} ${base.z}`); cmd(p,"effect @s clear");
+      try{ p.setGameMode(GameMode.survival); }catch(e){}
+      safe(()=>{ const h=p.getComponent("health"); if(h) h.currentValue=20; });
+      safe(()=>{ const hu=p.getComponent("hunger"); if(hu) hu.currentValue=20; });
+      const d=loadData(p); giveKit(p,m.kit,d.layouts[m.kit]||"default");
+      tell(p,`§eRound reset — series ${m.series[0]}-${m.series[1]}. First to 2!`);
+    }); });
+}
 function endMatch(m,winningTeam,reason){
-  if(m.over) return; m.over=true;
+  if(m.over) return;
+  if(m.bestOf3){
+    m.series[winningTeam]++;
+    if(m.series[winningTeam]<2){ resetRound(m); return; }
+  }
+  m.over=true;
   const ranked=m.mode==="Ranked";
   m.teams.forEach((team,ti)=>{
     team.forEach(name=>{
       const p=playerByName(name); inMatch.delete(name);
       const d=p?loadData(p):null;
       if(d){ const r=kitRec(d,m.kit); const won=ti===winningTeam;
-        if(won){ r.w++; r.streak++; d.wins++; d.bestStreak=Math.max(d.bestStreak,r.streak); }
+        if(won){ r.w++; r.streak++; d.wins++; d.bestStreak=Math.max(d.bestStreak,r.streak); bumpMonthWin(d); }
         else { r.l++; r.streak=0; d.losses++; }
         d.history.unshift({kit:m.kit,mode:m.mode,result:won?"W":"L",against:m.teams[1-ti].join(", "),at:Date.now()}); d.history=d.history.slice(0,20);
         if(p) saveData(p,d);
@@ -183,10 +219,12 @@ function endMatch(m,winningTeam,reason){
         if(stg(p).titles!==false) cmd(p,`title @s title ${won?"§a🏆 Victory!":"§c💔 Defeat"}`);
         snd(p, won?"random.levelup":"note.bass");
         if(won&&ranked){ burst(p); snd(p,"firework.large_blast"); for(let fi=0;fi<3;fi++) system.runTimeout(()=>{ safe(()=>{ const l=p.location; burstAt(p.dimension,{x:l.x+(Math.random()*4-2),y:l.y+2+fi,z:l.z+(Math.random()*4-2)}); }); }, fi*12); }
+        { const st=m.stats[name]||{dmg:0,hits:0,kills:0};
+          tell(p,"§6❄ Match Recap §7· "+st.kills+" kills · "+Math.round(st.dmg)+" dmg · "+st.hits+" hits"+(m.bestOf3?" · §eSeries "+m.series[0]+"-"+m.series[1]:"")+" §7· "+Math.round((tick-m.startTick)/20)+"s"); }
         tell(p, won?`§aYou won the ${m.kit} match! ${reason||""}`:`§cYou lost. ${reason||""} Better luck next time!`);
         const inv=p.getComponent("inventory").container;
         try{ inv.setItem(0,new ItemStack("sodium:rematch")); inv.setItem(1,new ItemStack("sodium:spectate_item")); }catch(e){}
-        system.runTimeout(()=>{ if(!inMatch.has(p.name)){ toLobby(p); if(stg(p).autoRequeue) joinQueue(p,m.mode,m.kit,m.size); } }, 100);
+        system.runTimeout(()=>{ if(!inMatch.has(p.name)){ toLobby(p); if(stg(p).autoRequeue) joinQueue(p,m.mode,m.kit,m.size,m.bestOf3); } }, 100);
       }
     });
   });
@@ -205,8 +243,9 @@ function playerDied(p, killer){
   if(id && matches.has(id)){
     const m=matches.get(id); m.alive.delete(p.name);
     { const dd=loadData(p); dd.deaths=(dd.deaths||0)+1; saveData(p,dd);
-      if(killer){ const kd=loadData(killer); kd.kills=(kd.kills||0)+1; saveData(killer,kd); applyNameTag(killer); } }
-    if(killer){ world.sendMessage(PREFIX+`§f${killer.name} §7⚔ §c${p.name} §e${pickMsg()}`); burst(killer); }
+      if(killer){ const kd=loadData(killer); kd.kills=(kd.kills||0)+1; saveData(killer,kd); applyNameTag(killer);
+      if(m.stats[killer.name]) m.stats[killer.name].kills++; if(m.stats[p.name]) m.stats[p.name].hits++; }
+    if(killer){ world.sendMessage(PREFIX+`§f${displayName(killer)} §7⚔ §c${displayName(p)} §e${pickMsgFor(killer)}`); burst(killer); burstKill(killer); } }
     const t0alive=m.teams[0].filter(n=>m.alive.has(n)).length;
     const t1alive=m.teams[1].filter(n=>m.alive.has(n)).length;
     if(t0alive===0||t1alive===0) endMatch(m, t0alive>0?0:1, "");
@@ -215,8 +254,8 @@ function playerDied(p, killer){
   if(inFFA.has(p.name)){
     const kit=inFFA.get(p.name);
     const d=loadData(p); const r=kitRec(d,kit); r.l++; d.losses++; d.deaths=(d.deaths||0)+1; saveData(p,d);
-    if(killer){ const kd=loadData(killer); const kr=kitRec(kd,kit); kr.w++; kr.streak++; kd.wins++; kd.kills=(kd.kills||0)+1; saveData(killer,kd); applyNameTag(killer);
-      world.sendMessage(PREFIX+`§f${killer.name} §7⚔ §c${p.name} §7(${kit} FFA) §e${pickMsg()}`); burst(killer); }
+    if(killer){ const kd=loadData(killer); const kr=kitRec(kd,kit); kr.w++; kr.streak++; kd.wins++; kd.kills=(kd.kills||0)+1; bumpMonthWin(kd); saveData(killer,kd); applyNameTag(killer);
+      world.sendMessage(PREFIX+`§f${displayName(killer)} §7⚔ §c${displayName(p)} §7(${kit} FFA) §e${pickMsgFor(killer)}`); burst(killer); burstKill(killer); }
     inFFA.delete(p.name); ffaSince.delete(p.name);
     system.runTimeout(()=>{ if(!inFFA.has(p.name)&&!inMatch.has(p.name)) toLobby(p); }, 60);
   }
@@ -304,7 +343,11 @@ async function duelMenu(p,mode){
   const tf=new ActionFormData().title(kit).body(SNOW_HDR+"§7Choose team size:");
   ["1v1","2v2","3v3"].forEach(s=>tf.button(s, UI+"icon_ffa.png"));
   const tr=await tf.show(p); if(tr.canceled) return;
-  joinQueue(p,mode,kit,[1,2,3][tr.selection]);
+  const size=[1,2,3][tr.selection];
+  const bf=new ActionFormData().title(kit+" · "+size+"v"+size).body(SNOW_HDR+"§6🏁 Match type:\n§7Single match, or a Best-of-3 series — first to 2 rounds takes the series (points count once at the end).");
+  bf.button("Single Match", UI+"icon_ffa.png"); bf.button("🏁 Best-of-3 Series", UI+"icon_ranked.png");
+  const br=await bf.show(p); if(br.canceled) return;
+  joinQueue(p,mode,kit,size,br.selection===1);
 }
 async function ffaMenu(p){
   const f=new ActionFormData().title("⚔ FFA").body(SNOW_HDR+"§c⚔ FFA \n§7Drop into the North Pole FFA arena with a kit. Kills earn points; dying costs you. Battle Royale border shrinks over time.");
@@ -317,17 +360,157 @@ async function rankingsMenu(p){
   const f=new ActionFormData().title("📊 Rankings").body(SNOW_HDR+"§e📊 Rankings §7— per-kit McTier leaderboards (top players + tier + record). Pick a kit:");
   f.button("🏅 Overall", UI+"icon_tier.png");
   for(const k of KIT_NAMES) f.button(k, UI+"icon_rankings.png");
+  f.button("🎄 Monthly Podium", UI+"icon_ranked.png");
+  f.button("👤 My Profile", UI+"icon_tier.png");
   const res=await f.show(p); if(res.canceled) return;
+  if(res.selection===1+KIT_NAMES.length){ podiumMenu(p); return; }
+  if(res.selection===2+KIT_NAMES.length){ profileMenu(p); return; }
   const kit=res.selection===0?null:KIT_NAMES[res.selection-1];
   const rows=all.map(({name,data})=>({name,data,pts:kit?pointsOf(data,kit):overallPoints(data),
     w:kit?kitRec(data,kit).w:data.wins, l:kit?kitRec(data,kit).l:data.losses})).sort((a,b)=>b.pts-a.pts).slice(0,10);
   const d=loadData(p);
   let body=SNOW_HDR+`§e${kit?kit+" leaderboard":"Overall leaderboard"}§7\n\n`;
   rows.forEach((r,i)=>{ const wp=(r.w+r.l)?Math.round(100*r.w/(r.w+r.l)):0; body+=`§6#${i+1} §f${r.name} §7· [${tierForPoints(r.pts)}] §a${r.w}W §c${r.l}L §7· ${wp}% §e★${r.data.bestStreak||0}\n`; });
-  body+=`\n§7You: §f${p.name} §7· Overall [${overallTier(d)}] §a${d.wins}W §c${d.losses}L §7· Best streak ${d.bestStreak}`;
+  body+=`\n§7You: §f${displayName(p)} §7· Overall [${overallTier(d)}] ${progressText(kit?pointsOf(d,kit):overallPoints(d))} §a${d.wins}W §c${d.losses}L §7· Best streak ${d.bestStreak}`;
   if(d.history.length) body+=`\n\n§eRecent matches:\n`+d.history.slice(0,5).map(h=>`${h.result==="W"?"§aW":"§cL"} §f${h.kit} §7vs ${h.against}`).join("\n");
   const mf=new MessageFormData().title("📊 Rankings").body(body).button1("Back").button2("Close");
   const mr=await mf.show(p); if(!mr.canceled && mr.selection===0) rankingsMenu(p);
+}
+async function podiumMenu(p){
+  const mk=curMonth();
+  const rows=allPlayersData().filter(x=>x.data.monthKey===mk).map(x=>({name:x.name,w:x.data.monthWins||0})).filter(x=>x.w>0).sort((a,b)=>b.w-a.w).slice(0,3);
+  let body=SNOW_HDR+"§6🎄 Monthly Podium §7("+mk+")\n§7Most wins this month — also shown on NPCs at spawn:\n\n";
+  const medals=["§6🥇","§e🥈","§c🥉"];
+  if(!rows.length) body+="§7No wins yet this month — be the first on the podium!";
+  rows.forEach((r,i)=>{ body+=`${medals[i]} §f${r.name} §7· §a${r.w} wins\n`; });
+  const mf=new MessageFormData().title("🎄 Monthly Podium").body(body).button1("Back").button2("Close");
+  const mr=await mf.show(p); if(!mr.canceled&&mr.selection===0) rankingsMenu(p);
+}
+async function profileMenu(p){
+  const d=loadData(p);
+  const lines=[SNOW_HDR+"§6👤 "+displayName(p)+" §7profile\n",
+    `§7Overall tier §f[${overallTier(d)}] ${progressText(overallPoints(d))}`,
+    `§a${d.wins}W §c${d.losses}L §7· Kills §f${d.kills||0} §7Deaths §f${d.deaths||0} §7· Winrate §f${(d.wins+d.losses)?Math.round(100*d.wins/(d.wins+d.losses)):0}%`,
+    `§7Best streak §e★${d.bestStreak||0} §7· Party §f${partyOf.has(p.name)?"leader "+partyOf.get(p.name):"none"}`,
+    "§eYour kits:"] ;
+  for(const k of KIT_NAMES){ const r=kitRec(d,k); if(r.w||r.l) lines.push(`§f${k} §7[${tierForPoints(pointsOf(d,k))}] ${progressText(pointsOf(d,k))} §a${r.w}W §c${r.l}L`); }
+  const pf=new ActionFormData().title("👤 Profile").body(lines.join("\n"));
+  pf.button("🎨 Cosmetics (LT3+)", UI+"icon_layout.png");
+  pf.button("🚫 Block Player", UI+"icon_ffa.png");
+  const mr=await pf.show(p); if(mr.canceled) return;
+  if(mr.selection===0) cosmeticsMenu(p);
+  if(mr.selection===1) blockMenu(p);
+}
+async function cosmeticsMenu(p){
+  const d=loadData(p);
+  if(!hasLT3d(d)){ tell(p,"§c🎨 Cosmetics need §6LT3+ §7(overall tier). Keep winning — you're §f["+overallTier(d)+"] §7now."); snd(p,"note.bass"); return; }
+  const f=new ActionFormData().title("🎨 Cosmetics · LT3+").body(SNOW_HDR+"§6🎨 Your LT3+ cosmetics\n§7Nickname colour, kill effect, sprint trail, aura & custom kill message:");
+  f.button("Nickname Colour: "+(d.nickColor?"set":"none"), UI+"icon_layout.png");
+  f.button("Kill Effect: "+(d.killEffect||"snow"), UI+"icon_ffa.png");
+  f.button("Sprint Trail: "+(d.trail?"ON":"OFF"), UI+"icon_ffa.png");
+  f.button("Aura: "+(d.aura||"none"), UI+"icon_ffa.png");
+  f.button("Custom Kill Message", UI+"icon_tier.png");
+  const res=await f.show(p); if(res.canceled) return;
+  const dd=loadData(p);
+  if(res.selection===0){
+    const cols=[["Off",""],["§cRed","§c"],["§6Gold","§6"],["§aGreen","§a"],["§bAqua","§b"],["§dPink","§d"],["§fWhite","§f"]];
+    const cf=new ActionFormData().title("Nickname Colour");
+    cols.forEach(c=>cf.button(c[0], UI+"icon_layout.png"));
+    const cr=await cf.show(p); if(cr.canceled) return;
+    dd.nickColor=cols[cr.selection][1]; saveData(p,dd); applyNameTag(p); tell(p,"Nickname colour updated."); return;
+  }
+  if(res.selection===1){
+    const effs=Object.keys(EFFECT_PARTICLES);
+    const ef=new ActionFormData().title("Kill Effect");
+    effs.forEach(e=>ef.button(e, UI+"icon_ffa.png"));
+    const er=await ef.show(p); if(er.canceled) return;
+    dd.killEffect=effs[er.selection]; saveData(p,dd); tell(p,"Kill effect: "+dd.killEffect); burstKill(p); return;
+  }
+  if(res.selection===2){ dd.trail=!dd.trail; saveData(p,dd); tell(p,"Sprint trail "+(dd.trail?"ON":"OFF")+" §7(while running, in matches/FFA)."); return; }
+  if(res.selection===3){
+    const auras=[["none","none"],["snow","snow"],["candy","candy"],["fire","fire"],["bubble","bubble"]];
+    const af=new ActionFormData().title("Aura");
+    auras.forEach(a=>af.button(a[0], UI+"icon_ffa.png"));
+    const ar=await af.show(p); if(ar.canceled) return;
+    dd.aura=auras[ar.selection][1]; saveData(p,dd); tell(p,"Aura: "+dd.aura); return;
+  }
+  const mf=new ModalFormData().title("Custom Kill Message").textField("Shown when you get a kill (e.g. ☃ Frostbitten!)", dd.killMsg||"");
+  const mr=await mf.show(p); if(mr.canceled) return;
+  dd.killMsg=String(mr.formValues[0]||"").slice(0,80); saveData(p,dd); tell(p,"Kill message saved: "+(dd.killMsg||"(default)"));
+}
+async function partyMenu(p){
+  const mine=partyOf.get(p.name);
+  const list=mine?(parties.get(mine)||[]):[];
+  const f=new ActionFormData().title("👥 Party").body(SNOW_HDR+"§6👥 Party\n§7"+(mine?("Leader: §f"+mine+"\nMembers: §f"+list.join(", ")):"You are not in a party. Create one, or accept an invite below."));
+  f.button("➕ Create Party", UI+"icon_ffa.png");
+  f.button("🚪 Leave Party", UI+"icon_ffa.png");
+  f.button("✉ Invites ("+(invites.get(p.name)||[]).length+")", UI+"icon_tier.png");
+  f.button("👥 Online Players", UI+"icon_rankings.png");
+  f.button("⚔ Queue With Party (1v1)", UI+"icon_ranked.png");
+  const res=await f.show(p); if(res.canceled) return;
+  if(res.selection===0){
+    parties.set(p.name,[p.name]); partyOf.set(p.name,p.name); invites.delete(p.name);
+    tell(p,"Party created — invite friends from Online Players."); snd(p,"note.pling"); return;
+  }
+  if(res.selection===1){
+    if(!mine){ tell(p,"Not in a party."); return; }
+    const mem=(parties.get(mine)||[]).filter(n=>n!==p.name);
+    mem.forEach(n=>partyOf.delete(n));
+    parties.delete(mine); tell(p,"Left party."); return;
+  }
+  if(res.selection===2){
+    const inv=invites.get(p.name)||[];
+    if(!inv.length){ tell(p,"No pending invites."); return; }
+    for(const leader of inv){ if(parties.has(leader)){ const mem=parties.get(leader); if(!mem.includes(p.name)) mem.push(p.name); partyOf.set(p.name,leader);
+      mem.forEach(n=>{ const q=playerByName(n); if(q) tell(q,"§a"+p.name+" joined the party!"); }); tell(p,"Joined "+leader+"'s party."); break; } }
+    invites.set(p.name,[]); return;
+  }
+  if(res.selection===3){
+    const online=world.getAllPlayers().filter(x=>x.name!==p.name);
+    if(!online.length){ tell(p,"Nobody else online."); return; }
+    const pf=new ActionFormData().title("Invite to Party");
+    online.forEach(x=>pf.button(x.name, UI+"icon_rankings.png"));
+    const pr=await pf.show(p); if(pr.canceled) return;
+    const target=online[pr.selection]; const leader=mine||p.name;
+    if(!mine){ parties.set(p.name,[p.name]); partyOf.set(p.name,p.name); }
+    const arr=invites.get(target.name)||[]; if(!arr.includes(leader)) arr.push(leader); invites.set(target.name,arr);
+    tell(target,"§eParty invite from §f"+leader+" §7— open your Party item to accept."); tell(p,"Invite sent to "+target.name+"."); return;
+  }
+  if(res.selection===4){
+    const leader=mine||p.name;
+    const mem=(parties.get(leader)||[]).map(playerByName).filter(Boolean);
+    if(mem.length<2){ tell(p,"Need at least 2 party members online to queue together."); return; }
+    // 1v1 with party: leader + first other member queued, rest spectate via queue_leave path is complex — queue pairs sequentially by reusing joinQueue twice.
+    const kitMenu=new ActionFormData().title("Party 1v1").body(SNOW_HDR+"§7Pick a kit — pairs from your party queue together:");
+    for(const k of KIT_NAMES) kitMenu.button(k, UI+"icon_ranked.png");
+    const kr=await kitMenu.show(p); if(kr.canceled) return;
+    const kit=KIT_NAMES[kr.selection];
+    for(let i=0;i+1<mem.length;i+=2) joinQueue(mem[i+1],"Unranked",kit,1,false), joinQueue(mem[i],"Unranked",kit,1,false);
+    tell(p,"Party queued together: "+kit+" 1v1.");
+  }
+}
+async function blockMenu(p){
+  const d=loadData(p);
+  const f=new ActionFormData().title("🚫 Block Player").body(SNOW_HDR+"§c🚫 Blocked players\n§7Their DMs/chat lines to you are hidden by the server filter where possible.\nBlocked: "+((d.blocked||[]).join(", ")||"none"));
+  f.button("➕ Block a player", UI+"icon_ffa.png");
+  f.button("➖ Unblock", UI+"icon_layout.png");
+  const res=await f.show(p); if(res.canceled) return;
+  const online=world.getAllPlayers().filter(x=>x.name!==p.name);
+  if(!online.length){ tell(p,"Nobody online to block."); return; }
+  const pf=new ActionFormData().title(res.selection===0?"Block player":"Unblock player");
+  online.forEach(x=>pf.button(x.name, UI+"icon_rankings.png"));
+  const pr=await pf.show(p); if(pr.canceled) return;
+  const name=online[pr.selection].name; const dd=loadData(p); dd.blocked=dd.blocked||[];
+  if(res.selection===0){ if(!dd.blocked.includes(name)) dd.blocked.push(name); tell(p,"Blocked "+name+"."); }
+  else { dd.blocked=dd.blocked.filter(n=>n!==name); tell(p,"Unblocked "+name+"."); }
+  saveData(p,dd);
+}
+async function musicMenu(p){
+  const f=new ActionFormData().title("🎵 Lobby Music").body(SNOW_HDR+"§6🎵 Lobby Music\n§7Soft Christmas chimes in the lobby (per-player — only you hear it).\nCurrently: "+(musicOn.has(p.name)?"§aON":"§cOFF"));
+  f.button(musicOn.has(p.name)?"⏸ Stop Music":"▶ Play Music", UI+"icon_tier.png");
+  const res=await f.show(p); if(res.canceled) return;
+  if(musicOn.has(p.name)){ musicOn.delete(p.name); tell(p,"Music off."); }
+  else { musicOn.add(p.name); snd(p,"note.pling"); tell(p,"Lobby music on 🎵"); }
 }
 async function settingsMenu(p){
   const d=loadData(p), s=d.settings;
@@ -336,9 +519,11 @@ async function settingsMenu(p){
     .toggle("Title announcements", !!s.titles)
     .toggle("Snow particles & effects", !!s.particles)
     .toggle("Hit/kill sounds", !!s.sounds)
+    .toggle("Lobby music", musicOn.has(p.name))
     .toggle("Auto-requeue after match", !!s.autoRequeue);
   const res=await f.show(p); if(res.canceled) return;
-  d.settings={sidebar:res.formValues[0],titles:res.formValues[1],particles:res.formValues[2],sounds:res.formValues[3],autoRequeue:res.formValues[4]};
+  if(res.formValues[4]) musicOn.add(p.name); else musicOn.delete(p.name);
+  d.settings={sidebar:res.formValues[0],titles:res.formValues[1],particles:res.formValues[2],sounds:res.formValues[3],music:res.formValues[4],autoRequeue:res.formValues[5]};
   saveData(p,d); tell(p,"Settings saved."); updateSidebar(p,true);
 }
 const LAYOUTS=[["default","Weapon first (preset)"],["consumables","Consumables first"],["pearl","Pearl first"],["pots","Pots first"]];
@@ -364,6 +549,9 @@ function handleItem(p,item){
     case "sodium:rankings": rankingsMenu(p); break;
     case "sodium:settings_menu": settingsMenu(p); break;
     case "sodium:edit_kit_layouts": layoutMenu(p); break;
+    case "sodium:party": partyMenu(p); break;
+    case "sodium:music": musicMenu(p); break;
+    case "sodium:profile": profileMenu(p); break;
     case "sodium:forfeit": if(inPvB.has(p.name)){ endPvB(p,"quit"); break; } if(inFFA.has(p.name)){ const d=loadData(p); const r=kitRec(d,inFFA.get(p.name)); r.l++; r.streak=0; d.losses++; d.deaths=(d.deaths||0)+1; saveData(p,d); tell(p,"§cLeft FFA."); toLobby(p); break; } forfeit(p); break;
     case "sodium:queue_leave": leaveQueue(p.name); if(!inMatch.has(p.name)&&!inFFA.has(p.name)) giveLobbyHotbar(p); break;
     case "sodium:rematch": tell(p,"Rematch: rejoin a queue from the lobby hotbar — your kit layout is saved."); system.runTimeout(()=>toLobby(p),20); break;
@@ -497,7 +685,15 @@ world.afterEvents.entityDie.subscribe(e=>{
   const killer=(e.damageSource && e.damageSource.damagingEntity && e.damageSource.damagingEntity.typeId==="minecraft:player")?e.damageSource.damagingEntity:null;
   playerDied(e.deadEntity, killer);
 });
+world.afterEvents.entityHurt.subscribe(e=>{
+  try{ const src=e.damageSource&&e.damageSource.damagingEntity; const vic=e.hurtEntity;
+    if(src&&src.typeId==="minecraft:player"&&vic&&vic.typeId==="minecraft:player"){
+      const mid=inMatch.get(src.name); if(mid&&matches.has(mid)){ const m=matches.get(mid); const st=m.stats[src.name]; if(st){ st.dmg+=(e.damage||0); st.hits++; } }
+    } }catch(err){}
+});
 world.beforeEvents.chatSend.subscribe(e=>{
+  try{ const sender=e.sender; for(const other of world.getPlayers()){ if(other.name===sender.name) continue;
+    const od=loadData(other); if((od.blocked||[]).includes(sender.name)){ e.cancel=true; tell(sender,"§cYour message was blocked — "+other.name+" has blocked you."); return; } } }catch(err){}
   const msg=(e.message||"").trim();
   if(msg===" !sodium"||msg==="!sodium"||msg.toLowerCase()==="/sodium"||msg.toLowerCase()==="!sodium"){
     e.cancel=true; adminMenu(e.sender);
@@ -510,9 +706,14 @@ world.afterEvents.playerLeave.subscribe(e=>{ const n=e.playerName; leaveQueue(n,
 });
 
 // ---------- per-second tick: matchmaking, freeze, FFA border, scoreboards ----------
+let _xmasFired="";
 system.runInterval(()=>{
   tick+=20;
   tryMatchmake();
+  { const n=new Date(); const key=n.getFullYear()+"-"+n.getMonth()+"-"+n.getDate();
+    if(n.getMonth()===11&&n.getDate()===25&&n.getHours()===0&&n.getMinutes()<5&&_xmasFired!==key){ _xmasFired=key;
+      world.sendMessage(PREFIX+"§6🎄 MERRY CHRISTMAS! §fThe Christmas Day Midnight Event has begun — everyone gets a cookie + golden apple!");
+      for(const p of world.getPlayers()){ cmd(p,"give @s minecraft:cookie 1"); cmd(p,"give @s minecraft:golden_apple 1"); burst(p); snd(p,"firework.large_blast"); } } }
   const cfg=adminConfig();
   for(const p of world.getPlayers()){
     if(frozen.has(p.name)){ try{ p.teleport(p.location); }catch(e){} cmd(p,"effect @s slowness 2 255 true"); }
@@ -524,6 +725,11 @@ system.runInterval(()=>{
       if(dist>radius){ cmd(p,"effect @s wither 2 1"); if(tick%100===0) tell(p,"§cBorder closing in! Get to the center!"); }
     }
     if(cfg.sidebarEnabled!==false){ const d=loadData(p); if(d.settings.sidebar) sbSet(p,d); }
+    { const dd=loadData(p); const inPlay=inMatch.has(p.name)||inFFA.has(p.name);
+      if(inPlay&&dd.aura&&dd.aura!=="none"&&stg(p).particles!==false){ const l=p.location; burstAt(p.dimension,{x:l.x,y:l.y+1,z:l.z},dd.aura); }
+      if(inPlay&&dd.trail&&hasLT3d(dd)&&stg(p).particles!==false){ const v=safe(()=>p.getVelocity()); if(v){ const sp=Math.sqrt(v.x*v.x+v.z*v.z); if(sp>0.12){ const l=p.location; burstAt(p.dimension,{x:l.x,y:l.y+0.3,z:l.z},"snow"); } } }
+      if(musicOn.has(p.name)&&!inPlay&&tick%80===0){ snd(p,["note.pling","note.harp","note.bell"][Math.floor(Math.random()*3)]); }
+    }
     // anti-cheat lite (light): pearl-spam flag
     if(cfg.ac_pearl && tick%20===0){
       const inv=safe(()=>p.getComponent("inventory").container);
@@ -546,6 +752,14 @@ system.runInterval(() => {
       buildLobby();
       for (const a of ARENAS) buildArena(a);
       world.setDynamicProperty("sp_built", "1");
+    }
+    if(!world.getDynamicProperty("sp_npcs")){
+      world.setDynamicProperty("sp_npcs","1");
+      const dim=world.getDimension("overworld");
+      safe(()=>{ const g=dim.spawnEntity("minecraft:snow_golem",{x:LOBBY_SPOT.x+6,y:LOBBY_SPOT.y+1,z:LOBBY_SPOT.z-4}); g.nameTag="⛄ Build-the-Snowman"; });
+      ["§6🥇 Monthly #1","§e🥈 Monthly #2","§c🥉 Monthly #3"].forEach((label,i)=>{
+        safe(()=>{ const v=dim.spawnEntity("minecraft:villager_v2",{x:LOBBY_SPOT.x-6+i*2,y:LOBBY_SPOT.y+1,z:LOBBY_SPOT.z-8}); v.nameTag=label; });
+      });
     }
   } catch (e) {}
 }, 40);

@@ -36,3 +36,6 @@ options.pause.quit=Leave SodiumPvP :)
 menu.exit.game=Leave SodiumPvP :)
 pause_screen.resume=Keep Having fun on SodiumPvP
 pause_screen.exit=Leave SodiumPvP :)
+item.sodium:party.name=👥 Party
+item.sodium:music.name=🎵 Lobby Music
+item.sodium:profile.name=👤 Profile

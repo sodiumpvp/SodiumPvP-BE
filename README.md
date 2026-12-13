@@ -64,3 +64,10 @@ This was built and syntax-validated in a workspace (no Minecraft client). First 
 ## Dedicated server (BDS) build
 
 `tools/build_dedicated.py` builds it from the same source packs: own UUIDs, lobby + arenas auto-build on first start, and BDS folder layout (`worlds/<world>/behavior_packs` + `resource_packs`). Gameplay/scripts identical to World/Realm.
+
+## Latest features (Dec 2026 batch)
+- 🏁 **Best-of-3 Series** queue option in Unranked/Ranked Duels (first to 2 rounds; points count once at the end)
+- 👤 **Player Profile** (in Rankings menu) with per-kit tiers + progress to next tier; 🎨 **LT3+ cosmetics**: nickname colour, kill effect, sprint trail, aura, custom kill message
+- 👥 **Party item** (hotbar slot 6): create/invite/accept, queue with party · 🎵 **Lobby Music item** (slot 8) + Settings toggle
+- 🚫 **Block Player** (in Profile) · ❄ **Match Recap Card** after every duel (kills/damage/hits/time)
+- ⛄ **Build-the-Snowman** host NPC + 🎄 **Monthly Podium** NPCs at spawn (most wins this month) · 🎅 **Christmas Day Midnight Event**

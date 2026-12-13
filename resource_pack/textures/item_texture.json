@@ -36,6 +36,15 @@
     },
     "pvb": {
       "textures": "textures/items/pvb"
+    },
+    "party": {
+      "textures": "textures/items/party"
+    },
+    "music": {
+      "textures": "textures/items/music"
+    },
+    "profile": {
+      "textures": "textures/items/profile"
     }
   }
 }
