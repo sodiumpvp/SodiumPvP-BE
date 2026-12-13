@@ -2,7 +2,7 @@
 
 Christmas-themed Bedrock duels addon for the **SodiumPvP** server. Target: **Minecraft 26.70**.
 
-> Created by Lemon Code, an AI agent, on behalf of the SodiumPvP server team.
+> **Developed by FlyChoppa127** · Created by Lemon Code, an AI agent, on behalf of the SodiumPvP server team.
 
 ## Install
 
