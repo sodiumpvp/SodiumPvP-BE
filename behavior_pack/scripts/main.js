@@ -10,6 +10,7 @@ const queues=new Map();        // key -> [playerName]
 const matches=new Map();       // matchId -> match
 const inMatch=new Map();       // playerName -> matchId
 const inFFA=new Map();         // playerName -> kitName
+const ffaSince=new Map();      // playerName -> tick when they joined FFA (border age)
 const frozen=new Set();        // admin-frozen names
 let matchSeq=0, tick=0;
 
@@ -50,13 +51,18 @@ function rankPrefix(p){ const d=loadData(p); return "§7[§6"+overallTier(d)+"§
 function applyNameTag(p){ safe(()=>{ p.nameTag=rankPrefix(p)+p.name; }); }
 
 // ---------- inventory helpers ----------
+const ENCH_MAP={Protection:"protection",Unbreaking:"unbreaking",Sharpness:"sharpness","Sweeping Edge":"sweepingEdge",Mending:"mending",Breach:"breach","Wind Burst":"windBurst",Density:"density",Efficiency:"efficiency",Power:"power",Piercing:"piercing","Fire Aspect":"fireAspect","Feather Falling":"featherFalling"};
+function enchType(name){
+  // @minecraft/server exposes EnchantmentType members in camelCase (e.g. EnchantmentType.sharpness).
+  const key=ENCH_MAP[name]||(name.replace(/ /g,"").charAt(0).toLowerCase()+name.replace(/ /g,"").slice(1));
+  return EnchantmentType[key]||EnchantmentType[name]||null;
+}
 function enchant(stack, ench){
   if(!ench) return stack;
   const comp=safe(()=>stack.getComponent("minecraft:enchantable")); if(!comp) return stack;
   for(const [type,level] of Object.entries(ench)){
-    try{ comp.addEnchantment({type: EnchantmentType[type.replace(" ","")]||safe(()=>EnchantmentType[type]), level}); }catch(e){}
-    // Fallback by name lookup where available
-    try{ const t=safe(()=>globalThis.__et); }catch(e){}
+    const t=enchType(type); if(!t) continue;
+    try{ comp.addEnchantment({type:t, level}); }catch(e){}
   }
   return stack;
 }
@@ -83,8 +89,9 @@ function giveKit(p, kitName, layout){
   list.sort((a,b)=>(order[a.cat||"other"]??4)-(order[b.cat||"other"]??4));
   let slot=0;
   for(const e of list){
-    if(e.pot){ cmd(p,`give @s minecraft:splash_potion ${Math.min(e.count||1,64)} 1 [minecraft:potion_contents={potion="${e.pot}"}]`);
-      if((e.count||1)>64) cmd(p,`give @s minecraft:splash_potion ${e.count-64} 1 [minecraft:potion_contents={potion="${e.pot}"}]`);
+    if(e.pot){ // Bedrock /give component syntax (NOT Java SNBT brackets)
+      cmd(p,`give @s minecraft:splash_potion ${Math.min(e.count||1,64)} 0 {"minecraft:potion_contents":{"potion":"${e.pot}"}}`);
+      if((e.count||1)>64) cmd(p,`give @s minecraft:splash_potion ${e.count-64} 0 {"minecraft:potion_contents":{"potion":"${e.pot}"}}`);
       continue; }
     let remaining=e.count||1;
     while(remaining>0){ const n=Math.min(remaining,64);
@@ -102,10 +109,10 @@ function giveLobbyHotbar(p){
   for(const s of ["Head","Chest","Legs","Feet"]) safe(()=>eq.setEquipment(s, undefined));
   const items=["sodium:unranked_duels","sodium:ranked_duels","sodium:ffa","sodium:pvb","sodium:rankings","sodium:filler_pane","sodium:settings_menu","sodium:filler_pane","sodium:edit_kit_layouts"];
   items.forEach((id,i)=>{ try{ inv.setItem(i,new ItemStack(id)); }catch(e){} });
-  cmd(p,"clear @s minecraft:bow"); // n/a harmless
 }
 function toLobby(p){
-  inMatch.delete(p.name); inFFA.delete(p.name); leaveQueue(p.name,false);
+  inMatch.delete(p.name); inFFA.delete(p.name); ffaSince.delete(p.name); leaveQueue(p.name,false);
+  try{ if(p.isDead) p.respawn(); }catch(e){}
   cmd(p,`tp @s ${LOBBY_SPOT.x} ${LOBBY_SPOT.y} ${LOBBY_SPOT.z}`);
   try{ p.setGameMode(GameMode.adventure); }catch(e){}
   giveLobbyHotbar(p); applyNameTag(p);
@@ -133,7 +140,7 @@ function tryMatchmake(){
     while(q.length>=need){
       const names=q.splice(0,need);
       const players=names.map(playerByName).filter(Boolean);
-      if(players.length<need) break;
+      if(players.length<need){ q.unshift(...players.map(x=>x.name)); break; } // someone went offline: online players keep their queue spot
       startMatch(players,mode,kit,size);
     }
   }
@@ -175,7 +182,7 @@ function endMatch(m,winningTeam,reason){
         const won=ti===winningTeam;
         if(stg(p).titles!==false) cmd(p,`title @s title ${won?"§a🏆 Victory!":"§c💔 Defeat"}`);
         snd(p, won?"random.levelup":"note.bass");
-        if(won&&ranked){ burst(p); snd(p,"firework.large_blast"); for(let fi=0;fi<3;fi++) system.runTimeout(()=>{ safe(()=>p.dimension.runCommand(`summon firework_rocket ${p.location.x} ${p.location.y+2} ${p.location.z}`)); }, fi*12); }
+        if(won&&ranked){ burst(p); snd(p,"firework.large_blast"); for(let fi=0;fi<3;fi++) system.runTimeout(()=>{ safe(()=>{ const l=p.location; burstAt(p.dimension,{x:l.x+(Math.random()*4-2),y:l.y+2+fi,z:l.z+(Math.random()*4-2)}); }); }, fi*12); }
         tell(p, won?`§aYou won the ${m.kit} match! ${reason||""}`:`§cYou lost. ${reason||""} Better luck next time!`);
         const inv=p.getComponent("inventory").container;
         try{ inv.setItem(0,new ItemStack("sodium:rematch")); inv.setItem(1,new ItemStack("sodium:spectate_item")); }catch(e){}
@@ -210,7 +217,7 @@ function playerDied(p, killer){
     const d=loadData(p); const r=kitRec(d,kit); r.l++; d.losses++; d.deaths=(d.deaths||0)+1; saveData(p,d);
     if(killer){ const kd=loadData(killer); const kr=kitRec(kd,kit); kr.w++; kr.streak++; kd.wins++; kd.kills=(kd.kills||0)+1; saveData(killer,kd); applyNameTag(killer);
       world.sendMessage(PREFIX+`§f${killer.name} §7⚔ §c${p.name} §7(${kit} FFA) §e${pickMsg()}`); burst(killer); }
-    inFFA.delete(p.name);
+    inFFA.delete(p.name); ffaSince.delete(p.name);
     system.runTimeout(()=>{ if(!inFFA.has(p.name)&&!inMatch.has(p.name)) toLobby(p); }, 60);
   }
 }
@@ -220,7 +227,7 @@ function joinFFA(p,kit){
   const spot=ARENA_SPOTS["North Pole"];
   cmd(p,`tp @s ${spot.x+(Math.random()*40-20)|0} ${spot.y} ${spot.z+(Math.random()*40-20)|0}`);
   try{ p.setGameMode(GameMode.survival); }catch(e){}
-  giveKit(p,kit,d.layouts[kit]||"default"); inFFA.set(p.name,kit);
+  giveKit(p,kit,d.layouts[kit]||"default"); inFFA.set(p.name,kit); ffaSince.set(p.name,tick);
   tell(p,`§aFFA joined: §f${kit} §7— last one standing wins points. Use Forfeit (slot 9) to leave.`);
 }
 
@@ -357,7 +364,7 @@ function handleItem(p,item){
     case "sodium:rankings": rankingsMenu(p); break;
     case "sodium:settings_menu": settingsMenu(p); break;
     case "sodium:edit_kit_layouts": layoutMenu(p); break;
-    case "sodium:forfeit": if(inPvB.has(p.name)){ endPvB(p,"quit"); break; } if(inFFA.has(p.name)){ const d=loadData(p); const r=kitRec(d,inFFA.get(p.name)); r.l++; saveData(p,d); } forfeit(p); if(inFFA.has(p.name)) toLobby(p); break;
+    case "sodium:forfeit": if(inPvB.has(p.name)){ endPvB(p,"quit"); break; } if(inFFA.has(p.name)){ const d=loadData(p); const r=kitRec(d,inFFA.get(p.name)); r.l++; r.streak=0; d.losses++; d.deaths=(d.deaths||0)+1; saveData(p,d); tell(p,"§cLeft FFA."); toLobby(p); break; } forfeit(p); break;
     case "sodium:queue_leave": leaveQueue(p.name); if(!inMatch.has(p.name)&&!inFFA.has(p.name)) giveLobbyHotbar(p); break;
     case "sodium:rematch": tell(p,"Rematch: rejoin a queue from the lobby hotbar — your kit layout is saved."); system.runTimeout(()=>toLobby(p),20); break;
     case "sodium:spectate_item": tell(p,"Spectating: roam in spectator-friendly adventure mode. Slot 9 (Forfeit) returns you to the lobby."); try{p.setGameMode(GameMode.adventure);}catch(e){} break;
@@ -377,26 +384,21 @@ function updateSidebar(p,force){
   sbSet(p,d);
 }
 function sbSet(p,d){
-  // Per-player sidebar objective (so Player/Kills/Deaths show each player's own numbers):
-  //   SODIUM PVP (title) / Player - name / Online - n / Kills - n / Deaths - n /
-  //   In Queue - n / FFA - n / (blank) / Owner - FlyChoppa127 / (blank) / Merry Christmas!
-  const san=p.name.replace(/[^A-Za-z0-9_]/g,"_").slice(0,10).toLowerCase();
-  const obj="sp_"+san;
+  // Bedrock's sidebar is SERVER-WIDE (scoreboard objectives setdisplay has no per-player selector),
+  // so Player/Kills/Deaths (per-player) show in the actionbar below, and the shared sidebar shows
+  // the server-wide lines. Display is set once, not spammed every second.
+  const obj="sodium";
   let qn=0; queues.forEach(q=>qn+=q.length);
+  sbObjective(); // get-or-create the shared "sodium" objective
   const lines=[
-    ["§fPlayer §7- §e"+p.name,14],
     ["§fOnline §7- §a"+world.getPlayers().length,13],
-    ["§fKills §7- §a"+(d.kills||0),12],
-    ["§fDeaths §7- §c"+(d.deaths||0),11],
-    ["§fIn Queue §7- §e"+qn,10],
-    ["§fFFA §7- §e"+inFFA.size,9],
+    ["§fIn Queue §7- §e"+qn,12],
+    ["§fFFA §7- §e"+inFFA.size,11],
     ["§6Owner §7- §fFlyChoppa127",4],
     ["§d⏳ §fChristmas §7- §e"+(cdays()===0?"\U0001f384 TODAY!":cdays()+"d"),3],
     ["§a🎄 Merry Christmas!",1]];
-  // create objective once (display name = logo title), then set this player's scores + display
-  safe(()=>world.scoreboard.addObjective(obj, SB_HEADER));
   for(const [entry,score] of lines){ try{ cmd(p,`scoreboard players set "${entry}" ${obj} ${score}`); }catch(e){} }
-  try{ cmd(p,`scoreboard objectives setdisplay sidebar ${obj} @s`); }catch(e){}
+  try{ cmd(p,`scoreboard objectives setdisplay sidebar ${obj}`); }catch(e){}
   try{ p.onScreenDisplay.setActionBar("§6["+overallTier(d)+"] §f"+p.name+"  §a"+(d.kills||0)+"K §c"+(d.deaths||0)+"D §7· §a"+d.wins+"W §c"+d.losses+"L §7· Streak "+d.streak); }catch(e){}
 }
 
@@ -501,7 +503,7 @@ world.beforeEvents.chatSend.subscribe(e=>{
   // rank prefix in chat is handled by nameTag; camp protection: lobby players can't break/place (adventure mode set in toLobby)
 });
 world.afterEvents.playerLeave.subscribe(e=>{ const n=e.playerName; leaveQueue(n,false); frozen.delete(n);
-  if(inFFA.has(n)) inFFA.delete(n);
+  if(inFFA.has(n)){ inFFA.delete(n); ffaSince.delete(n); }
   const id=inMatch.get(n); if(id && matches.has(id)){ const m=matches.get(id); const ti=m.teams.findIndex(t=>t.includes(n)); endMatch(m,1-ti,"(left)"); }
 });
 
@@ -516,7 +518,7 @@ system.runInterval(()=>{
     if(inFFA.has(p.name)){
       const s=ARENA_SPOTS["North Pole"]; const loc=p.location;
       const dx=loc.x-s.x, dz=loc.z-s.z; const dist=Math.sqrt(dx*dx+dz*dz);
-      const age=(tick)/20; const radius=Math.max(18, 90-age*0.35);
+      const age=((tick-(ffaSince.get(p.name)??tick))/20); const radius=Math.max(18, 90-age*0.35);
       if(dist>radius){ cmd(p,"effect @s wither 2 1"); if(tick%100===0) tell(p,"§cBorder closing in! Get to the center!"); }
     }
     if(cfg.sidebarEnabled!==false){ const d=loadData(p); if(d.settings.sidebar) sbSet(p,d); }
@@ -530,10 +532,14 @@ system.runInterval(()=>{
 }, 20);
 
 // Auto-build lobby + arenas on first start (all hosts: World, Realm, Dedicated).
+// Ticking areas keep lobby/arenas loaded; keepInventory keeps kits on death (PvP standard).
 let _spAutoBuilt = false;
 system.runInterval(() => {
   if (_spAutoBuilt) return; _spAutoBuilt = true;
   try {
+    const spots=[LOBBY_SPOT, ...ARENAS.map(a=>ARENA_SPOTS[a])];
+    spots.forEach((s,i)=>dimCmd(`tickingarea add ${s.x-80} ${Math.max(0,s.y-10)} ${s.z-80} ${s.x+80} ${s.y+40} ${s.z+80} sodium_${i}`));
+    dimCmd("gamerule keepInventory true");
     if (!world.getDynamicProperty("sp_built")) {
       buildLobby();
       for (const a of ARENAS) buildArena(a);
