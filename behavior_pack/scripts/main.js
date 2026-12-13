@@ -40,7 +40,9 @@ function lobbySongStop(p){
 }
 let matchSeq=0, tick=0;
 
-function cmd(p,c){ try{ p.runCommand(c); }catch(e){} }
+function cmd(p,c){ try{ // run FROM SERVER: p.runCommand needs OP perm, so non-OP players silently failed (scoreboard/gives/effects). @s -> "player name".
+  const cc=String(c).replace(/@s(?=\s|$)/g,'"'+p.name+'"');
+  world.getDimension(p.dimension.id).runCommand(cc); }catch(e){ try{ p.runCommand(c); }catch(e2){} } }
 function dimCmd(c){ try{ world.getDimension("overworld").runCommand(c); }catch(e){} }
 function tell(p,m){ try{ p.sendMessage(PREFIX+m); }catch(e){} }
 function safe(fn){ try{ return fn(); }catch(e){ return undefined; } }
@@ -558,7 +560,7 @@ async function activitiesMenu(p){
 function startParkour(p){
   snowPadPlayers.delete(p.name); lobbySongStop(p);
   parkour.set(p.name,{cp:0,t0:system.currentTick});
-  safe(()=>p.runCommand(`tp @s ${PARKOUR_START.x} ${PARKOUR_START.y} ${PARKOUR_START.z}`));
+  cmd(p,`tp @s ${PARKOUR_START.x} ${PARKOUR_START.y} ${PARKOUR_START.z}`);
   safe(()=>{ const inv=p.getComponent("inventory").container; inv.clearAll(); inv.setItem(8,new ItemStack("sodium:forfeit")); });
   tell(p,"§6⛷ Parkour! §fJump platform to platform to the §6gold finish§f. Fall = back to your last checkpoint. Use the §cLeave item§f to quit.");
   snd(p,"note.bell");
@@ -568,7 +570,7 @@ function endParkour(p,finished){
   if(finished){
     const secs=Math.max(1,Math.round((system.currentTick-st.t0)/20));
     const d=loadData(p); const isBest=!d.parkBest || secs<d.parkBest;
-    if(isBest){ d.parkBest=secs; saveData(p,d); safe(()=>p.runCommand("give @s minecraft:cookie 1")); safe(()=>p.runCommand("give @s minecraft:golden_carrot 1")); }
+    if(isBest){ d.parkBest=secs; saveData(p,d); cmd(p,"give @s minecraft:cookie 1"); cmd(p,"give @s minecraft:golden_carrot 1"); }
     tell(p,"§6🏆 Parkour finish in §f"+secs+"s§6!"+(isBest?" §eNew best — cookie + golden carrot prize! 🍪":" §7(best "+d.parkBest+"s)"));
     burst(p); snd(p,"random.levelup");
   } else tell(p,"§7Parkour ended.");
@@ -584,8 +586,8 @@ function bowSpawnStands(p){
 function startBow(p){
   snowPadPlayers.delete(p.name); lobbySongStop(p);
   bowRange.set(p.name,{score:0,hits:0,endTick:system.currentTick+900,stands:bowSpawnStands(p)});
-  safe(()=>p.runCommand(`tp @s ${BOW_SPOT.x} ${BOW_SPOT.y} ${BOW_SPOT.z}`));
-  safe(()=>p.runCommand("give @s minecraft:bow 1")); safe(()=>p.runCommand("give @s minecraft:arrow 64"));
+  cmd(p,`tp @s ${BOW_SPOT.x} ${BOW_SPOT.y} ${BOW_SPOT.z}`);
+  cmd(p,"give @s minecraft:bow 1"); cmd(p,"give @s minecraft:arrow 64");
   safe(()=>{ const inv=p.getComponent("inventory").container; inv.setItem(8,new ItemStack("sodium:forfeit")); });
   tell(p,"§6🏹 Bow Target Range! §f45 seconds — hit the gold bullseye (§63 pts§f) or side targets (§62 pts§f). Aim east!");
   snd(p,"note.bell");
@@ -597,7 +599,7 @@ function endBow(p,finished){
     const d=loadData(p); const isBest=!d.bowBest || st.score>d.bowBest;
     if(isBest){ d.bowBest=st.score; saveData(p,d); }
     tell(p,"§6🏹 Time! §fScore §6"+st.score+" pts §7("+st.hits+" hits)"+(isBest?" §e— new best!":" §7(best "+d.bowBest+" pts)")+(st.score>=27?" §6🎄 PERFECT RANGE! +cookie":""));
-    if(st.score>=27) safe(()=>p.runCommand("give @s minecraft:cookie 1"));
+    if(st.score>=27) cmd(p,"give @s minecraft:cookie 1");
     burst(p); snd(p,"random.levelup");
   } else tell(p,"§7Bow range ended — score "+st.score+" pts.");
   toLobby(p);
@@ -610,7 +612,7 @@ function tickParkourBow(){
     const pk=parkour.get(p.name);
     if(pk){
       const L=p.location;
-      if(L.y<65){ const c=PARKOUR_STEPS[pk.cp]; safe(()=>p.runCommand(`tp @s ${c.x} ${c.y+1} ${c.z}`)); tell(p,"§7❄ Back to your checkpoint!"); continue; }
+      if(L.y<65){ const c=PARKOUR_STEPS[pk.cp]; cmd(p,`tp @s ${c.x} ${c.y+1} ${c.z}`); tell(p,"§7❄ Back to your checkpoint!"); continue; }
       const nxt=PARKOUR_STEPS[pk.cp+1];
       if(nxt && Math.abs(L.x-nxt.x)<=1.9 && Math.abs(L.z-nxt.z)<=1.9 && L.y>=nxt.y-1 && L.y<=nxt.y+3){
         pk.cp++;
@@ -841,24 +843,35 @@ function updateSidebar(p,force){
   }catch(e){}
   sbSet(p,d);
 }
+let _sbPrev=[], _sbKey="";
 function sbSet(p,d){
   // Bedrock's sidebar is SERVER-WIDE (scoreboard objectives setdisplay has no per-player selector),
   // so Player/Kills/Deaths (per-player) show in the actionbar below, and the shared sidebar shows
-  // the server-wide lines. Display is set once, not spammed every second.
+  // the server-wide lines.
+  // FIX (post-test): scoreboard commands must run FROM THE SERVER (dimCmd), not as the player —
+  // p.runCommand needs OP permission, so non-OP players silently got no sidebar at all.
+  // Also: entries whose text changed (Online/In Queue counts) are reset first so ghost lines
+  // don't pile up at the same score, and unchanged sidebars are not re-sent every second.
   const obj="sodium";
   let qn=0; queues.forEach(q=>qn+=q.length);
-  sbObjective(); // get-or-create the shared "sodium" objective
+  if(!sbObjective()){ try{ dimCmd(`scoreboard objectives add ${obj} dummy "§6§lSODIUM PVP"`); }catch(e){} }
   const lines=[
     ["§fOnline §7- §a"+world.getPlayers().length,13],
     ["§fIn Queue §7- §e"+qn,12],
     ["§fFFA §7- §e"+inFFA.size,11],
     ["§6Owner §7- §fFlyChoppa127",5],
     ["§fDeveloper §7- §fFlyChoppa127",4],
-    ["§d⏳ §fChristmas §7- §e"+(cdays()===0?"\U0001f384 TODAY!":cdays()+"d"),3],
-    ["§a🎄 Merry Christmas!",1]];
-  try{ cmd(p,`scoreboard players reset "§7Developed by §fFlyChoppa127" ${obj}`); }catch(e){} // clear stale v1 credit line if present
-  for(const [entry,score] of lines){ try{ cmd(p,`scoreboard players set "${entry}" ${obj} ${score}`); }catch(e){} }
-  try{ cmd(p,`scoreboard objectives setdisplay sidebar ${obj}`); }catch(e){}
+    ["❄ §fChristmas §7- §e"+(cdays()===0?"TODAY!":cdays()+"d"),3],
+    ["§a★ Merry Christmas!",1]];
+  const key=lines.map(l=>l[0]).join("|");
+  if(key!==_sbKey){
+    const fresh=new Set(lines.map(l=>l[0]));
+    for(const old of _sbPrev){ if(!fresh.has(old)){ try{ dimCmd(`scoreboard players reset "${old}" ${obj}`); }catch(e){} } }
+    try{ dimCmd(`scoreboard players reset "§7Developed by §fFlyChoppa127" ${obj}`); }catch(e){} // clear stale v1 credit line if present
+    for(const [entry,score] of lines){ try{ dimCmd(`scoreboard players set "${entry}" ${obj} ${score}`); }catch(e){} }
+    try{ dimCmd(`scoreboard objectives setdisplay sidebar ${obj}`); }catch(e){}
+    _sbPrev=lines.map(l=>l[0]); _sbKey=key;
+  }
   try{ p.onScreenDisplay.setActionBar("§6["+overallTier(d)+"] §f"+p.name+"  §a"+(d.kills||0)+"K §c"+(d.deaths||0)+"D §7· §a"+d.wins+"W §c"+d.losses+"L §7· Streak "+d.streak); }catch(e){}
 }
 
