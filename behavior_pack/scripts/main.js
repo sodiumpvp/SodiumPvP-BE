@@ -211,28 +211,28 @@ function joinFFA(p,kit){
   tell(p,`§aFFA joined: §f${kit} §7— last one standing wins points. Use Forfeit (slot 9) to leave.`);
 }
 
-const UI="textures/ui/sodium/"; // custom Christmas UI textures (RP textures/ui/sodium)
+const UI="textures/ui/sodium/"; const SNOW_HDR="§f❄═══ 🍬 §6§lSODIUMPVP §f🍬 ═══❄§r\n"; // custom Christmas UI textures (RP textures/ui/sodium)
 // ---------- menus (hotbar item use) ----------
 async function duelMenu(p,mode){
   const f=new ActionFormData().title(mode==="Ranked"?"🏆 Ranked Duels":"❄ Unranked Duels")
-    .body(mode==="Ranked"?"Ranked Queue — McTier kits only. Wins move your per-kit tier (LT5 → HT1).":"Unranked Duels — practice any McTier kit, no tier loss.");
+    .body(SNOW_HDR+(mode==="Ranked"?"§6🏆 Ranked Queue §7— McTier kits only. Wins move your per-kit tier (LT5 → HT1).":"§b❄ Unranked Duels §7— practice any McTier kit, no tier loss.")+"\n§7Pick a kit below — your record loads with it:");
   for(const k of KIT_NAMES){ const d=loadData(p),r=kitRec(d,k); f.button(`${k}\n§7${r.w}W ${r.l}L · ${tierForPoints(pointsOf(d,k))}`, UI+(mode==="Ranked"?"icon_ranked.png":"icon_unranked.png")); }
   const res=await f.show(p); if(res.canceled) return;
   const kit=KIT_NAMES[res.selection];
-  const tf=new ActionFormData().title(kit).body("Choose team size:");
+  const tf=new ActionFormData().title(kit).body(SNOW_HDR+"§7Choose team size:");
   ["1v1","2v2","3v3"].forEach(s=>tf.button(s, UI+"icon_ffa.png"));
   const tr=await tf.show(p); if(tr.canceled) return;
   joinQueue(p,mode,kit,[1,2,3][tr.selection]);
 }
 async function ffaMenu(p){
-  const f=new ActionFormData().title("⚔ FFA").body("Drop into the North Pole FFA arena with a kit. Kills earn points; dying costs you. Battle Royale border shrinks over time.");
+  const f=new ActionFormData().title("⚔ FFA").body(SNOW_HDR+"§c⚔ FFA \n§7Drop into the North Pole FFA arena with a kit. Kills earn points; dying costs you. Battle Royale border shrinks over time.");
   for(const k of KIT_NAMES) f.button("⚔ "+k, UI+"icon_ffa.png");
   const res=await f.show(p); if(res.canceled) return;
   joinFFA(p,KIT_NAMES[res.selection]);
 }
 async function rankingsMenu(p){
   const all=allPlayersData();
-  const f=new ActionFormData().title("📊 Rankings").body("§6❄ SodiumPvP §7— per-kit McTier leaderboards. Pick a kit:");
+  const f=new ActionFormData().title("📊 Rankings").body(SNOW_HDR+"§e📊 Rankings §7— per-kit McTier leaderboards (top players + tier + record). Pick a kit:");
   f.button("🏅 Overall", UI+"icon_tier.png");
   for(const k of KIT_NAMES) f.button(k, UI+"icon_rankings.png");
   const res=await f.show(p); if(res.canceled) return;
@@ -240,8 +240,8 @@ async function rankingsMenu(p){
   const rows=all.map(({name,data})=>({name,data,pts:kit?pointsOf(data,kit):overallPoints(data),
     w:kit?kitRec(data,kit).w:data.wins, l:kit?kitRec(data,kit).l:data.losses})).sort((a,b)=>b.pts-a.pts).slice(0,10);
   const d=loadData(p);
-  let body=`§e${kit?kit+" leaderboard":"Overall leaderboard"}§7\n\n`;
-  rows.forEach((r,i)=>{ body+=`§6#${i+1} §f${r.name} §7· [${tierForPoints(r.pts)}] §a${r.w}W §c${r.l}L\n`; });
+  let body=SNOW_HDR+`§e${kit?kit+" leaderboard":"Overall leaderboard"}§7\n\n`;
+  rows.forEach((r,i)=>{ const wp=(r.w+r.l)?Math.round(100*r.w/(r.w+r.l)):0; body+=`§6#${i+1} §f${r.name} §7· [${tierForPoints(r.pts)}] §a${r.w}W §c${r.l}L §7· ${wp}% §e★${r.data.bestStreak||0}\n`; });
   body+=`\n§7You: §f${p.name} §7· Overall [${overallTier(d)}] §a${d.wins}W §c${d.losses}L §7· Best streak ${d.bestStreak}`;
   if(d.history.length) body+=`\n\n§eRecent matches:\n`+d.history.slice(0,5).map(h=>`${h.result==="W"?"§aW":"§cL"} §f${h.kit} §7vs ${h.against}`).join("\n");
   const mf=new MessageFormData().title("📊 Rankings").body(body).button1("Back").button2("Close");
@@ -261,7 +261,7 @@ async function settingsMenu(p){
 }
 const LAYOUTS=[["default","Weapon first (preset)"],["consumables","Consumables first"],["pearl","Pearl first"],["pots","Pots first"]];
 async function layoutMenu(p){
-  const f=new ActionFormData().title("🎒 Edit Kit Layouts").body("Saved loadout = how your kit is organized. Items never change — only slots.");
+  const f=new ActionFormData().title("🎒 Edit Kit Layouts").body(SNOW_HDR+"§d🎒 Edit Kit Layouts\n§7Saved loadout = how your kit is organized. Items never change — only slots.");
   for(const k of KIT_NAMES) f.button(k, UI+"icon_kits.png");
   const res=await f.show(p); if(res.canceled) return;
   const kit=KIT_NAMES[res.selection];
@@ -327,7 +327,7 @@ async function adminMenu(p){
   if(!isAdmin(p)){ tell(p,"§cStaff only. (Tag yourself sodium_admin or be OP.)"); return; }
   const cfg=adminConfig();
   const f=new ActionFormData().title("🛡 Sodium Admin")
-    .body("Customize EVERYTHING: lobby & arenas, ranks, freeze, broadcast, anti-cheat, scoreboard, queue control.");
+    .body(SNOW_HDR+"§c🛡 Sodium Admin\n§7Customize EVERYTHING: lobby & arenas, ranks, freeze, broadcast, anti-cheat, scoreboard, queue control.");
   ["🏗 Build / Rebuild Lobby","⚔ Build / Rebuild Arenas","❄ Freeze / Unfreeze player","🏆 Set player tier (kit)","🔄 Reset player stats","📢 Broadcast message","🛡 Anti-cheat lite toggles","📊 Scoreboard lines on/off","🧹 Clear all queues","🏅 Add admin (by name)","📋 Server status"]
     .forEach((b,i)=>f.button(b, UI+["icon_build.png","icon_build.png","icon_freeze.png","icon_tier.png","icon_rematch.png","icon_broadcast.png","icon_admin.png","icon_rankings.png","icon_clear.png","icon_admin.png","icon_status.png"][i]));
   const res=await f.show(p); if(res.canceled) return;
