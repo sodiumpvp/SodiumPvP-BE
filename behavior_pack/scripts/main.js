@@ -21,6 +21,7 @@ const aiwfcNext=new Map();     // playerName -> {tick, idx} lobby song playlist 
 const LOBBY_SONGS=[
   {def:"sodium.aiwfc", name:"🎄 All I Want For Christmas Is You", ticks:4784},
   {def:"sodium.snowman", name:"⛄ Snowman — Sia", ticks:3322},
+  {def:"sodium.last_christmas", name:"🎅 Last Christmas — Wham!", ticks:5347},
   {def:"sodium.santa_tell_me", name:"💌 Santa Tell Me — Ariana Grande", ticks:4073},
 ];
 function lobbySongPlay(p,advance){

@@ -72,4 +72,4 @@ This was built and syntax-validated in a workspace (no Minecraft client). First 
 - 🚫 **Block Player** (in Profile) · ❄ **Match Recap Card** after every duel (kills/damage/hits/time)
 - ⛄ **Build-the-Snowman** host NPC + 🎄 **Monthly Podium** NPCs at spawn (most wins this month) · 🎅 **Christmas Day Midnight Event**
 - 🎄 **All I Want For Christmas Is You** looped in the lobby for everyone (starts on entering the lobby, stops in matches), also playable from the 🎵 Music item and during the Christmas Day Midnight Event
-- 🎵 Lobby song-loop playlist (planned): All I Want For Christmas Is You ✅ · Snowman – Sia ✅ · Last Christmas – Wham! (pending) · Santa Tell Me – Ariana Grande ✅
+- 🎵 Lobby song-loop playlist (planned): All I Want For Christmas Is You ✅ · Snowman – Sia ✅ · Last Christmas – Wham! ✅ · Santa Tell Me – Ariana Grande ✅
