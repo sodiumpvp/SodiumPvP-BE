@@ -19,7 +19,7 @@ function tell(p,m){ try{ p.sendMessage(PREFIX+m); }catch(e){} }
 function safe(fn){ try{ return fn(); }catch(e){ return undefined; } }
 
 // ---------- player data (world dynamic properties) ----------
-function defaultData(){ return { wins:0, losses:0, streak:0, bestStreak:0, kits:{}, settings:{sidebar:true,titles:true,particles:true,sounds:true,autoRequeue:false}, layouts:{}, history:[] }; }
+function defaultData(){ return { wins:0, losses:0, kills:0, deaths:0, streak:0, bestStreak:0, kits:{}, settings:{sidebar:true,titles:true,particles:true,sounds:true,autoRequeue:false}, layouts:{}, history:[] }; }
 function loadData(p){
   const raw=safe(()=>world.getDynamicProperty("sp_"+p.name));
   if(!raw) return defaultData();
@@ -186,6 +186,8 @@ function playerDied(p, killer){
   const id=inMatch.get(p.name);
   if(id && matches.has(id)){
     const m=matches.get(id); m.alive.delete(p.name);
+    { const dd=loadData(p); dd.deaths=(dd.deaths||0)+1; saveData(p,dd);
+      if(killer){ const kd=loadData(killer); kd.kills=(kd.kills||0)+1; saveData(killer,kd); applyNameTag(killer); } }
     if(killer) world.sendMessage(PREFIX+`§f${killer.name} §7⚔ §c${p.name}`);
     const t0alive=m.teams[0].filter(n=>m.alive.has(n)).length;
     const t1alive=m.teams[1].filter(n=>m.alive.has(n)).length;
@@ -194,8 +196,8 @@ function playerDied(p, killer){
   }
   if(inFFA.has(p.name)){
     const kit=inFFA.get(p.name);
-    const d=loadData(p); const r=kitRec(d,kit); r.l++; d.losses++; saveData(p,d);
-    if(killer){ const kd=loadData(killer); const kr=kitRec(kd,kit); kr.w++; kr.streak++; kd.wins++; saveData(killer,kd); applyNameTag(killer);
+    const d=loadData(p); const r=kitRec(d,kit); r.l++; d.losses++; d.deaths=(d.deaths||0)+1; saveData(p,d);
+    if(killer){ const kd=loadData(killer); const kr=kitRec(kd,kit); kr.w++; kr.streak++; kd.wins++; kd.kills=(kd.kills||0)+1; saveData(killer,kd); applyNameTag(killer);
       world.sendMessage(PREFIX+`§f${killer.name} §7⚔ §c${p.name} §7(${kit} FFA)`); }
     inFFA.delete(p.name);
     system.runTimeout(()=>{ if(!inFFA.has(p.name)&&!inMatch.has(p.name)) toLobby(p); }, 60);
@@ -301,16 +303,26 @@ function updateSidebar(p,force){
   sbSet(p,d);
 }
 function sbSet(p,d){
-  // Shared Christmas sidebar (server-wide lines) + per-player actionbar with personal tier/record.
-  const o=sbObjective(); if(!o) return;
-  try{ o.setDisplay("sidebar",{title:SB_HEADER}); }catch(e){}
+  // Per-player sidebar objective (so Player/Kills/Deaths show each player's own numbers):
+  //   SODIUM PVP (title) / Player - name / Online - n / Kills - n / Deaths - n /
+  //   In Queue - n / FFA - n / (blank) / Owner - FlyChoppa127 / (blank) / Merry Christmas!
+  const san=p.name.replace(/[^A-Za-z0-9_]/g,"_").slice(0,10).toLowerCase();
+  const obj="sp_"+san;
   let qn=0; queues.forEach(q=>qn+=q.length);
-  const lines=[["§a❄ Christmas Event",15],["§6sodiumpvp",14],
-    ["§7Online: §f"+world.getPlayers().length,13],["§7In queue: §f"+qn,12],
-    ["§7Matches live: §f"+matches.size,11],["§7FFA players: §f"+inFFA.size,10],
-    ["§e🎄 Merry Christmas!",2],["§c§lJoin us in Lobby!",1]];
-  for(const [entry,score] of lines){ try{ o.setScore(entry,score); }catch(e){} }
-  try{ p.onScreenDisplay.setActionBar("§6["+overallTier(d)+"] §f"+p.name+"  §a"+d.wins+"W §c"+d.losses+"L §7· Streak "+d.streak); }catch(e){}
+  const lines=[
+    ["§fPlayer §7- §e"+p.name,14],
+    ["§fOnline §7- §a"+world.getPlayers().length,13],
+    ["§fKills §7- §a"+(d.kills||0),12],
+    ["§fDeaths §7- §c"+(d.deaths||0),11],
+    ["§fIn Queue §7- §e"+qn,10],
+    ["§fFFA §7- §e"+inFFA.size,9],
+    ["§6Owner §7- §fFlyChoppa127",4],
+    ["§a🎄 Merry Christmas!",1]];
+  // create objective once (display name = logo title), then set this player's scores + display
+  safe(()=>world.scoreboard.addObjective(obj, SB_HEADER));
+  for(const [entry,score] of lines){ try{ cmd(p,`scoreboard players set "${entry}" ${obj} ${score}`); }catch(e){} }
+  try{ cmd(p,`scoreboard objectives setdisplay sidebar ${obj} @s`); }catch(e){}
+  try{ p.onScreenDisplay.setActionBar("§6["+overallTier(d)+"] §f"+p.name+"  §a"+(d.kills||0)+"K §c"+(d.deaths||0)+"D §7· §a"+d.wins+"W §c"+d.losses+"L §7· Streak "+d.streak); }catch(e){}
 }
 
 // ---------- Admin UI: single command !sodium (staff only) ----------
