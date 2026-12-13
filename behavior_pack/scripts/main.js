@@ -47,6 +47,16 @@ function safe(fn){ try{ return fn(); }catch(e){ return undefined; } }
 
 // ---------- player data (world dynamic properties) ----------
 const inPvB=new Map();
+const streaks=new Map(); // playerName -> current PvP kill streak (duels + FFA)
+const trainerSess=new Map(); // Combo Trainer sessions (Zen Java PvP: raw damage tracking, no cooldown changes)
+function bumpStreak(killer){
+  const n=(streaks.get(killer.name)||0)+1; streaks.set(killer.name,n);
+  if(n<3) return;
+  const nm=displayName(killer);
+  if(n===3){ tell(killer,"§b❄ On Ice! §f"+n+"-kill streak — icy!"); snd(killer,"note.pling"); }
+  else if(n===5){ tell(killer,"§6🌨 BLIZZARD! §f"+n+"-kill streak!"); snd(killer,"note.pling"); world.sendMessage(PREFIX+"§6🌨 §f"+nm+" §6is on a "+n+"-kill BLIZZARD streak!"); }
+  else if(n>=8){ tell(killer,"§d☃ Unstoppable Snowstorm! §f"+n+"-kill streak!!"); snd(killer,"random.levelup"); if(n%5===0) world.sendMessage(PREFIX+"§d☃ §f"+nm+" §dSnowstorm streak: x"+n+"!"); }
+}
 const KILL_MSGS=["\u2603 Frostbitten!","\U0001f36c Candy-crushed!","\u2744 Put on ice!","\U0001f384 Sent to the North Pole!","\U0001f99c Reindeer-dashed!","\U0001f36d Lollipop'd!"];
 function pickMsg(){ return KILL_MSGS[Math.floor(Math.random()*KILL_MSGS.length)]; }
 function cdays(){ const n=new Date(); const t=new Date(n.getFullYear(),11,25); t.setHours(0,0,0,0); const today=new Date(n.getFullYear(),n.getMonth(),n.getDate()); if(today.getTime()===t.getTime()) return 0; let diff=Math.round((t-today)/86400000); if(diff<0){ const t2=new Date(n.getFullYear()+1,11,25); diff=Math.round((t2-today)/86400000); } return diff; }
@@ -298,6 +308,7 @@ function tourneyAdvance(winner){
   system.runTimeout(()=>{ if(tourney) tourneyNextPair(); },40);
 }
 function forfeit(p){
+  streaks.delete(p.name);
   const id=inMatch.get(p.name); if(!id){ tell(p,"Not in a match."); return; }
   const m=matches.get(id); if(!m) return;
   const ti=m.teams.findIndex(t=>t.includes(p.name));
@@ -305,6 +316,7 @@ function forfeit(p){
   endMatch(m, 1-ti, "(forfeit)");
 }
 function playerDied(p, killer){
+  if(trainerSess.has(p.name)){ endTrainer(p,"died"); return; }
   if(inPvB.has(p.name)){ const d=loadData(p); d.deaths=(d.deaths||0)+1; saveData(p,d); endPvB(p,"lose"); return; }
   const id=inMatch.get(p.name);
   if(id && matches.has(id)){
@@ -312,7 +324,8 @@ function playerDied(p, killer){
     { const dd=loadData(p); dd.deaths=(dd.deaths||0)+1; saveData(p,dd);
       if(killer){ const kd=loadData(killer); kd.kills=(kd.kills||0)+1; saveData(killer,kd); applyNameTag(killer);
       if(m.stats[killer.name]) m.stats[killer.name].kills++; if(m.stats[p.name]) m.stats[p.name].hits++; }
-    if(killer){ world.sendMessage(PREFIX+`§f${displayName(killer)} §7⚔ §c${displayName(p)} §e${pickMsgFor(killer)}`); burst(killer); burstKill(killer); } }
+    streaks.delete(p.name);
+    if(killer){ world.sendMessage(PREFIX+`§f${displayName(killer)} §7⚔ §c${displayName(p)} §e${pickMsgFor(killer)}`); burst(killer); burstKill(killer); bumpStreak(killer); } }
     const t0alive=m.teams[0].filter(n=>m.alive.has(n)).length;
     const t1alive=m.teams[1].filter(n=>m.alive.has(n)).length;
     if(t0alive===0||t1alive===0) endMatch(m, t0alive>0?0:1, "");
@@ -322,7 +335,8 @@ function playerDied(p, killer){
     const kit=inFFA.get(p.name);
     const d=loadData(p); const r=kitRec(d,kit); r.l++; d.losses++; d.deaths=(d.deaths||0)+1; saveData(p,d);
     if(killer){ const kd=loadData(killer); const kr=kitRec(kd,kit); kr.w++; kr.streak++; kd.wins++; kd.kills=(kd.kills||0)+1; bumpMonthWin(kd); saveData(killer,kd); applyNameTag(killer);
-      world.sendMessage(PREFIX+`§f${displayName(killer)} §7⚔ §c${displayName(p)} §7(${kit} FFA) §e${pickMsgFor(killer)}`); burst(killer); burstKill(killer); }
+      world.sendMessage(PREFIX+`§f${displayName(killer)} §7⚔ §c${displayName(p)} §7(${kit} FFA) §e${pickMsgFor(killer)}`); burst(killer); burstKill(killer); bumpStreak(killer); }
+    streaks.delete(p.name);
     inFFA.delete(p.name); ffaSince.delete(p.name);
     system.runTimeout(()=>{ if(!inFFA.has(p.name)&&!inMatch.has(p.name)) toLobby(p); }, 60);
   }
@@ -469,6 +483,62 @@ function clearHat(p){
   try{ p.getComponent("minecraft:equippable").setEquipment(d.hatSlot||"Head", undefined); }catch(e){}
   d.hat=""; saveData(p,d); tell(p,"§7Hat removed."); snd(p,"note.harp");
 }
+function spawnTrainerBot(p,s){
+  const spot=ARENA_SPOTS["Gingerbread Village"];
+  let bot=null;
+  for(let t=0;t<3&&!bot;t++){ try{ bot=p.dimension.spawnEntity("sodium:pvb_bot",{x:spot.b.x,y:spot.b.y+1,z:spot.b.z}); }catch(e){} }
+  if(!bot) return;
+  s.botId=bot.id;
+  try{ bot.nameTag="§6🥊 Trainer Bot §7(Dummy)"; }catch(e){}
+  safe(()=>bot.addEffect("regeneration",99999,{amplifier:3}));
+  safe(()=>bot.addEffect("slowness",99999,{amplifier:1}));
+}
+function startTrainer(p,kit){
+  leaveQueue(p.name,false); inFFA.delete(p.name); streaks.delete(p.name);
+  const spot=ARENA_SPOTS["Gingerbread Village"];
+  cmd(p,`tp @s ${spot.a.x} ${spot.a.y} ${spot.a.z}`);
+  try{ p.setGameMode(GameMode.survival); }catch(e){}
+  const d=loadData(p); giveKit(p,kit,d.layouts[kit]||"default");
+  const s={kit:kit,botId:null,dmg:0,hits:0,combo:0,bestCombo:0,lastHit:-9999,startTick:tick,endTick:tick+1200};
+  trainerSess.set(p.name,s); spawnTrainerBot(p,s);
+  tell(p,"§6🥊 Combo Trainer: §f"+kit+" §7— 60 seconds, unload on the dummy bot! Slot 9 (Forfeit) stops early. (Zen Java PvP: raw damage, no cooldowns.)");
+  snd(p,"note.pling");
+}
+function endTrainer(p,reason){
+  const s=trainerSess.get(p.name); if(!s) return; trainerSess.delete(p.name);
+  if(s.botId){ try{ const b=p.dimension.getEntity(s.botId); if(b) b.remove(); }catch(e){} }
+  const secs=Math.max(1,Math.round((tick-s.startTick)/20));
+  const dps=Math.round(s.dmg/secs*10)/10;
+  const grade=s.dmg>=600?"S":s.dmg>=400?"A":s.dmg>=250?"B":"C";
+  const d=loadData(p); let newBest=false;
+  if(!d.trainerBest) d.trainerBest={};
+  if(s.dmg>(d.trainerBest[s.kit]||0)){ d.trainerBest[s.kit]=Math.round(s.dmg); newBest=true; }
+  saveData(p,d);
+  tell(p,"§6🥊 Combo Trainer done ("+s.kit+", "+reason+") — §f"+Math.round(s.dmg)+" dmg §7· "+s.hits+" hits §7· best combo x"+s.bestCombo+" §7· "+dps+" dps §7· Grade §e"+grade+(newBest?" §aNEW BEST!":""));
+  if(reason==="time up"){
+    if(grade==="S"){ cmd(p,"give @s minecraft:golden_carrot 8"); cmd(p,"give @s minecraft:cookie 4"); snd(p,"random.levelup"); }
+    else if(grade==="A"){ cmd(p,"give @s minecraft:cookie 4"); snd(p,"random.levelup"); }
+    else if(grade==="B"){ cmd(p,"give @s minecraft:cookie 2"); snd(p,"note.pling"); }
+  }
+  if(reason==="died") system.runTimeout(()=>toLobby(p),40); else toLobby(p);
+}
+function tickTrainer(){
+  for(const [nm,s] of trainerSess){
+    const p=playerByName(nm); if(!p){ trainerSess.delete(nm); continue; }
+    let bot=null; if(s.botId){ try{ bot=p.dimension.getEntity(s.botId); }catch(e){} }
+    if(!bot) spawnTrainerBot(p,s);
+    if(tick>=s.endTick) endTrainer(p,"time up");
+    else if(tick>=s.endTick-200&&tick%200===0) tell(p,"§6🥊 "+Math.ceil((s.endTick-tick)/20)+"s left — dmg "+Math.round(s.dmg)+" · combo x"+s.combo);
+  }
+}
+async function trainerKitMenu(p){
+  if(inMatch.has(p.name)){ tell(p,"Finish your match first."); return; }
+  const d=loadData(p);
+  const kf=new ActionFormData().title("🥊 Combo Trainer").body(SNOW_HDR+"§7Pick a kit — 60s DPS test on the dummy bot. Best damage saved per kit.");
+  for(const k of KIT_NAMES) kf.button(k+(d.trainerBest&&d.trainerBest[k]?(" §7(best "+d.trainerBest[k]+")"):""), UI+"icon_kits.png");
+  const kr=await kf.show(p); if(kr.canceled) return;
+  startTrainer(p,KIT_NAMES[kr.selection]);
+}
 async function activitiesMenu(p){
   const d=loadData(p);
   const best=d.parkBest?(" §7(best "+d.parkBest+"s)"):"";
@@ -477,11 +547,13 @@ async function activitiesMenu(p){
     .body("§fWarm up between matches — everything Christmas, everything optional.\n§7Parkour: reach the gold finish platform.\n§7Bow Range: 45 seconds — bullseye 3 pts, side targets 2 pts.")
     .button("⛷ Parkour Course"+best, UI+"icon_parkour.png")
     .button("🏹 Bow Target Range"+bowB, UI+"icon_bow.png")
-    .button("🎩 Hat Changer", UI+"icon_cosmetics.png");
+    .button("🎩 Hat Changer", UI+"icon_cosmetics.png")
+    .button("🥊 Combo Trainer"+(d.trainerBest?(" §7(best "+Math.max(0,...Object.values(d.trainerBest))+" dmg)"):""), UI+"icon_kits.png");
   const res=await f.show(p); if(!res || res.canceled || res.selection===undefined) return;
   if(res.selection===0) startParkour(p);
   else if(res.selection===1) startBow(p);
-  else cosmeticsMenu(p);
+  else if(res.selection===2) cosmeticsMenu(p);
+  else trainerKitMenu(p);
 }
 function startParkour(p){
   snowPadPlayers.delete(p.name); lobbySongStop(p);
@@ -530,7 +602,9 @@ function endBow(p,finished){
   } else tell(p,"§7Bow range ended — score "+st.score+" pts.");
   toLobby(p);
 }
+function tickTrainerHook(){ tickTrainer(); }
 function tickParkourBow(){
+  tickTrainerHook();
   const now=system.currentTick;
   for(const p of world.getPlayers()){
     const pk=parkour.get(p.name);
@@ -744,7 +818,7 @@ function handleItem(p,item){
     case "sodium:party": partyMenu(p); break;
     case "sodium:music": musicMenu(p); break;
     case "sodium:profile": profileMenu(p); break;
-    case "sodium:forfeit": if(parkour.has(p.name)){ endParkour(p,false); break; } if(bowRange.has(p.name)){ endBow(p,false); break; } if(inPvB.has(p.name)){ endPvB(p,"quit"); break; } if(inFFA.has(p.name)){ const d=loadData(p); const r=kitRec(d,inFFA.get(p.name)); r.l++; r.streak=0; d.losses++; d.deaths=(d.deaths||0)+1; saveData(p,d); tell(p,"§cLeft FFA."); toLobby(p); break; } forfeit(p); break;
+    case "sodium:forfeit": if(parkour.has(p.name)){ endParkour(p,false); break; } if(bowRange.has(p.name)){ endBow(p,false); break; } if(trainerSess.has(p.name)){ endTrainer(p,"stopped early"); break; } if(inPvB.has(p.name)){ endPvB(p,"quit"); break; } if(inFFA.has(p.name)){ const d=loadData(p); const r=kitRec(d,inFFA.get(p.name)); r.l++; r.streak=0; d.losses++; d.deaths=(d.deaths||0)+1; saveData(p,d); tell(p,"§cLeft FFA."); toLobby(p); break; } forfeit(p); break;
     case "sodium:queue_leave": leaveQueue(p.name); if(!inMatch.has(p.name)&&!inFFA.has(p.name)) giveLobbyHotbar(p); break;
     case "sodium:rematch": tell(p,"Rematch: rejoin a queue from the lobby hotbar — your kit layout is saved."); system.runTimeout(()=>toLobby(p),20); break;
     case "sodium:spectate_item": tell(p,"Spectating: roam in spectator-friendly adventure mode. Slot 9 (Forfeit) returns you to the lobby."); try{p.setGameMode(GameMode.adventure);}catch(e){} break;
@@ -914,6 +988,12 @@ world.afterEvents.entityHurt.subscribe(e=>{
   try{ const src=e.damageSource&&e.damageSource.damagingEntity; const vic=e.hurtEntity;
     if(vic&&vic.typeId==="minecraft:armor_stand"&&src&&src.typeId==="minecraft:player"){ const st=bowRange.get(src.name); if(st){ const hit=st.stands.find(s=>s.e.id===vic.id); if(hit){ st.score+=hit.pts; st.hits++; tell(src,"§6🎯 +"+hit.pts+" pts! §7Score "+st.score); snd(src,"note.pling"); return; } } }
     if(src&&src.typeId==="minecraft:player"&&vic&&vic.typeId==="minecraft:player"){
+      const ts=trainerSess.get(src.name);
+      if(ts && e.entity && ts.botId && e.entity.id===ts.botId){
+        ts.dmg+=(e.damage||0); ts.hits++;
+        ts.combo=(tick-ts.lastHit<=20)?ts.combo+1:1; ts.lastHit=tick;
+        if(ts.combo>ts.bestCombo) ts.bestCombo=ts.combo;
+      }
       const mid=inMatch.get(src.name); if(mid&&matches.has(mid)){ const m=matches.get(mid); const st=m.stats[src.name]; if(st){ st.dmg+=(e.damage||0); st.hits++; } }
     } }catch(err){}
 });
@@ -926,7 +1006,7 @@ world.beforeEvents.chatSend.subscribe(e=>{
   }
   // rank prefix in chat is handled by nameTag; camp protection: lobby players can't break/place (adventure mode set in toLobby)
 });
-world.afterEvents.playerLeave.subscribe(e=>{ const n=e.playerName; leaveQueue(n,false); frozen.delete(n); aiwfcNext.delete(n); musicOn.delete(n); parkour.delete(n); if(bowRange.has(n)){ const bw3=bowRange.get(n); bowRange.delete(n); for(const s2 of bw3.stands){ try{ s2.e.remove(); }catch(err){} } }
+world.afterEvents.playerLeave.subscribe(e=>{ const n=e.playerName; leaveQueue(n,false); frozen.delete(n); aiwfcNext.delete(n); musicOn.delete(n); parkour.delete(n); streaks.delete(n); if(trainerSess.has(n)){ const ts=trainerSess.get(n); trainerSess.delete(n); if(ts.botId) safe(()=>{ const b=world.getDimension("overworld").getEntity(ts.botId); if(b) b.remove(); }); } if(bowRange.has(n)){ const bw3=bowRange.get(n); bowRange.delete(n); for(const s2 of bw3.stands){ try{ s2.e.remove(); }catch(err){} } }
   if(inFFA.has(n)){ inFFA.delete(n); ffaSince.delete(n); }
   const id=inMatch.get(n); if(id && matches.has(id)){ const m=matches.get(id); const ti=m.teams.findIndex(t=>t.includes(n)); endMatch(m,1-ti,"(left)"); }
 });

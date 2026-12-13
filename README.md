@@ -64,6 +64,9 @@ Open **Rankings (slot 5) → 👤 My Profile → 🎄 Lobby Activities**:
 - **🏹 Bow Target Range** — east of the lobby (snow-golem host, aim east). 45 seconds: gold
   bullseye = **3 pts**, side targets = **2 pts**. Best score is saved; 27+ pts is a perfect range
   (+cookie). Leave any time with the **Leave** item in slot 9.
+- **🥊 Combo Trainer** — pick any kit, 60 seconds unloading on a regen dummy bot (Zen Java PvP:
+  raw damage, no cooldowns). Tracks damage, hits, best combo (hits within 1s chain) and DPS.
+  Grades S/A/B/C with cookie prizes; best damage saved per kit. Slot 9 stops early.
 - **🎩 Hat Changer** — rank-earned wearable hats (see Cosmetics below), applied instantly with
   `setEquipment` and **re-applied automatically every time you return to the lobby**. Remove them
   any time from the same menu.
@@ -104,7 +107,7 @@ it customizes everything.
 
 Snowy lobby island with giant tree, market, ice rink and cabins, a huge floating **SODIUMPVP**
 logo in the air, candy-cane pillars, garland lights, NPC hosts (Build-the-Snowman pad, monthly
-podium, Parkour + Bow Range hosts), snowfall, Christmas kill messages, ranked-win fireworks,
+podium, Parkour + Bow Range hosts), snowfall, Christmas kill messages, kill-streak announcer (x3 On Ice! / x5 BLIZZARD! / x8+ Snowstorm), ranked-win fireworks,
 days-till-Christmas countdown, and a **looping 4-song lobby playlist**:
 
 1. 🎄 *All I Want For Christmas Is You* · 2. ⛄ *Snowman — Sia* ·
