@@ -16,7 +16,23 @@ const parties=new Map();       // leaderName -> [memberNames]
 const partyOf=new Map();       // memberName -> leaderName
 const invites=new Map();       // targetName -> [leaderName]
 const musicOn=new Set();       // players currently hearing lobby music
-const aiwfcNext=new Map();     // playerName -> tick when the lobby loop (All I Want For Christmas Is You) next plays
+const aiwfcNext=new Map();     // playerName -> {tick, idx} lobby song playlist loop state
+// 🎵 Lobby song loop playlist — add a song: drop OGG in resource_pack/sounds/music/, register it in sound_definitions.json, add a row here (ticks = seconds x 20).
+const LOBBY_SONGS=[
+  {def:"sodium.aiwfc", name:"🎄 All I Want For Christmas Is You", ticks:4784},
+];
+function lobbySongPlay(p,advance){
+  let st=aiwfcNext.get(p.name)||{tick:0,idx:0};
+  if(advance) st.idx=(st.idx+1)%LOBBY_SONGS.length;
+  const s=LOBBY_SONGS[st.idx%LOBBY_SONGS.length];
+  for(const o of LOBBY_SONGS) safe(()=>cmd(p,`stopsound @s ${o.def}`));
+  snd(p,s.def); aiwfcNext.set(p.name,{tick:tick+s.ticks,idx:st.idx});
+  return s;
+}
+function lobbySongStop(p){
+  for(const s of LOBBY_SONGS) safe(()=>cmd(p,`stopsound @s ${s.def}`));
+  aiwfcNext.delete(p.name);
+}
 let matchSeq=0, tick=0;
 
 function cmd(p,c){ try{ p.runCommand(c); }catch(e){} }
@@ -507,11 +523,14 @@ async function blockMenu(p){
   saveData(p,dd);
 }
 async function musicMenu(p){
-  const f=new ActionFormData().title("🎵 Lobby Music").body(SNOW_HDR+"§6🎵 Lobby Music\n§7Soft Christmas chimes in the lobby (per-player — only you hear it).\nCurrently: "+(musicOn.has(p.name)?"§aON":"§cOFF"));
-  f.button(musicOn.has(p.name)?"⏸ Stop Music":"▶ Play Music", UI+"icon_tier.png");
+  const cur=aiwfcNext.get(p.name); const curName=cur?LOBBY_SONGS[cur.idx%LOBBY_SONGS.length].name:"—";
+  const f=new ActionFormData().title("🎵 Lobby Music").body(SNOW_HDR+"§6🎵 Lobby Music\n§7The lobby song loop plays automatically for everyone in the lobby.\n♪ Now playing (for you): §e"+curName+"\n§7Playlist: "+LOBBY_SONGS.length+" song(s), loops in order.");
+  f.button(musicOn.has(p.name)?"⏸ Stop Chimes":"▶ Play Chimes", UI+"icon_tier.png");
   f.button("🎄 All I Want For Christmas Is You", UI+"icon_tier.png");
+  f.button("⏭ Next Song", UI+"icon_tier.png");
   const res=await f.show(p); if(res.canceled) return;
-  if(res.selection===1){ musicOn.delete(p.name); snd(p,"sodium.aiwfc"); tell(p,"§6🎄 All I Want For Christmas Is You — just for you 🎶"); return; }
+  if(res.selection===2){ const s=lobbySongPlay(p,true); tell(p,"§6⏭ Next song: §e"+s.name); return; }
+  if(res.selection===1){ musicOn.delete(p.name); const s=lobbySongPlay(p,false); tell(p,"§6🎄 "+s.name+" — just for you 🎶"); return; }
   if(musicOn.has(p.name)){ musicOn.delete(p.name); tell(p,"Music off."); }
   else { musicOn.add(p.name); snd(p,"note.pling"); tell(p,"Lobby music on 🎵"); }
 }
@@ -731,12 +750,13 @@ system.runInterval(()=>{
     { const dd=loadData(p); const inPlay=inMatch.has(p.name)||inFFA.has(p.name);
       if(inPlay&&dd.aura&&dd.aura!=="none"&&stg(p).particles!==false){ const l=p.location; burstAt(p.dimension,{x:l.x,y:l.y+1,z:l.z},dd.aura); }
       if(inPlay&&dd.trail&&hasLT3d(dd)&&stg(p).particles!==false){ const v=safe(()=>p.getVelocity()); if(v){ const sp=Math.sqrt(v.x*v.x+v.z*v.z); if(sp>0.12){ const l=p.location; burstAt(p.dimension,{x:l.x,y:l.y+0.3,z:l.z},"snow"); } } }
-      // 🎄 All I Want For Christmas Is You — looped in the lobby for everyone (per-player, respects the Sounds setting)
+      // 🎵 Lobby song loop — playlist loops in the lobby for everyone (per-player, respects the Sounds setting)
       const inLobby=!inMatch.has(p.name)&&!inFFA.has(p.name)&&!inPvB.has(p.name);
       if(inLobby){
-        if(!aiwfcNext.has(p.name)) aiwfcNext.set(p.name,tick);
-        if(tick>=aiwfcNext.get(p.name)){ snd(p,"sodium.aiwfc"); aiwfcNext.set(p.name,tick+4784); } // track is 239.2s = 4784 ticks
-      } else if(aiwfcNext.delete(p.name)){ safe(()=>cmd(p,"stopsound @s sodium.aiwfc")); }
+        const st=aiwfcNext.get(p.name);
+        if(!st) lobbySongPlay(p,false);
+        else if(tick>=st.tick) lobbySongPlay(p,true); // next song in the loop
+      } else if(aiwfcNext.has(p.name)){ lobbySongStop(p); }
       if(musicOn.has(p.name)&&!inPlay&&!inLobby&&tick%80===0){ snd(p,["note.pling","note.harp","note.bell"][Math.floor(Math.random()*3)]); }
     }
     // anti-cheat lite (light): pearl-spam flag
