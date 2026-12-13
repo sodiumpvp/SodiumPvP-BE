@@ -12,6 +12,7 @@ Use **one** file depending on where you host:
 |---|---|
 | Local world / BDS (now) | `dist/SodiumPvP-World.mcaddon` |
 | Realm (when ready) | `dist/SodiumPvP-Realm.mcaddon` |
+| Dedicated server (BDS) | `dist/SodiumPvP-Dedicated.zip` (loose pack folders + `INSTALL-DEDICATED.txt`) or `dist/SodiumPvP-Dedicated.mcaddon` |
 
 Identical gameplay — only the packaging/host differs. Double-click the `.mcaddon` to import, then activate **both** packs (Behavior + Resources) on your world: *World → Edit → Behavior Packs / Resource Packs*. Turn on **Beta APIs / Holiday Creator features** if your version asks (scripting needs experimental toggles on some builds).
 
@@ -59,3 +60,7 @@ Snowy lobby island with giant tree, market, ice rink, Santa's cabin, candy pilla
 
 ## Not verified in-game
 This was built and syntax-validated in a workspace (no Minecraft client). First launch checklist: activate packs → `!sodium` build → join a 1v1 → check kit delivery, spectate item, and pause-menu labels in 26.70; adjust lang keys / API versions if your build differs.
+
+## Dedicated server (BDS) build
+
+`tools/build_dedicated.py` builds it from the same source packs: own UUIDs, lobby + arenas auto-build on first start, and BDS folder layout (`worlds/<world>/behavior_packs` + `resource_packs`). Gameplay/scripts identical to World/Realm.
