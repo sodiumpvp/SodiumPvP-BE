@@ -4,7 +4,41 @@
     "sodium.aiwfc": {
       "category": "music",
       "sounds": [
-        { "name": "sounds/music/aiwfc", "stream": true, "volume": 0.8 }
+        {
+          "name": "sounds/music/aiwfc",
+          "stream": true,
+          "volume": 0.8
+        }
+      ]
+    },
+    "sodium.snowman": {
+      "category": "music",
+      "sounds": [
+        {
+          "name": "sounds/music/snowman",
+          "stream": true,
+          "volume": 0.8
+        }
+      ]
+    },
+    "sodium.last_christmas": {
+      "category": "music",
+      "sounds": [
+        {
+          "name": "sounds/music/last_christmas",
+          "stream": true,
+          "volume": 0.8
+        }
+      ]
+    },
+    "sodium.santa_tell_me": {
+      "category": "music",
+      "sounds": [
+        {
+          "name": "sounds/music/santa_tell_me",
+          "stream": true,
+          "volume": 0.8
+        }
       ]
     }
   }
