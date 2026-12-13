@@ -20,6 +20,7 @@ const aiwfcNext=new Map();     // playerName -> {tick, idx} lobby song playlist 
 // 🎵 Lobby song loop playlist — add a song: drop OGG in resource_pack/sounds/music/, register it in sound_definitions.json, add a row here (ticks = seconds x 20).
 const LOBBY_SONGS=[
   {def:"sodium.aiwfc", name:"🎄 All I Want For Christmas Is You", ticks:4784},
+  {def:"sodium.santa_tell_me", name:"💌 Santa Tell Me — Ariana Grande", ticks:4073},
 ];
 function lobbySongPlay(p,advance){
   let st=aiwfcNext.get(p.name)||{tick:0,idx:0};
