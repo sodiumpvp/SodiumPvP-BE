@@ -508,7 +508,9 @@ async function blockMenu(p){
 async function musicMenu(p){
   const f=new ActionFormData().title("🎵 Lobby Music").body(SNOW_HDR+"§6🎵 Lobby Music\n§7Soft Christmas chimes in the lobby (per-player — only you hear it).\nCurrently: "+(musicOn.has(p.name)?"§aON":"§cOFF"));
   f.button(musicOn.has(p.name)?"⏸ Stop Music":"▶ Play Music", UI+"icon_tier.png");
+  f.button("🎄 All I Want For Christmas Is You", UI+"icon_tier.png");
   const res=await f.show(p); if(res.canceled) return;
+  if(res.selection===1){ musicOn.delete(p.name); snd(p,"sodium.aiwfc"); tell(p,"§6🎄 All I Want For Christmas Is You — just for you 🎶"); return; }
   if(musicOn.has(p.name)){ musicOn.delete(p.name); tell(p,"Music off."); }
   else { musicOn.add(p.name); snd(p,"note.pling"); tell(p,"Lobby music on 🎵"); }
 }
@@ -713,7 +715,7 @@ system.runInterval(()=>{
   { const n=new Date(); const key=n.getFullYear()+"-"+n.getMonth()+"-"+n.getDate();
     if(n.getMonth()===11&&n.getDate()===25&&n.getHours()===0&&n.getMinutes()<5&&_xmasFired!==key){ _xmasFired=key;
       world.sendMessage(PREFIX+"§6🎄 MERRY CHRISTMAS! §fThe Christmas Day Midnight Event has begun — everyone gets a cookie + golden apple!");
-      for(const p of world.getPlayers()){ cmd(p,"give @s minecraft:cookie 1"); cmd(p,"give @s minecraft:golden_apple 1"); burst(p); snd(p,"firework.large_blast"); } } }
+      for(const p of world.getPlayers()){ cmd(p,"give @s minecraft:cookie 1"); cmd(p,"give @s minecraft:golden_apple 1"); burst(p); snd(p,"sodium.aiwfc"); } } }
   const cfg=adminConfig();
   for(const p of world.getPlayers()){
     if(frozen.has(p.name)){ try{ p.teleport(p.location); }catch(e){} cmd(p,"effect @s slowness 2 255 true"); }
