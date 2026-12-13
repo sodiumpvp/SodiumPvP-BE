@@ -49,7 +49,18 @@ export function buildUiPanels(){
   for(let x=-21;x<=21;x+=2){ setb(x,83,-15,"minecraft:holiday_light"); }
   fill(-22,71,-14, 22,71,-14, "minecraft:snow_block");
   // clear old panels then spawn fresh
-  for(const k of UI_PANEL_KEYS){ try{ for(const e of dim.getEntities({type:`sodium:ui_panel_${k}`})) e.remove(); }catch(e){} }
+  for(const k of UI_PANEL_KEYS.concat(["scoreboard","scoreboard2"])){ try{ for(const e of dim.getEntities({type:`sodium:ui_panel_${k}`})) e.remove(); }catch(e){} }
+  try{ for(const e of dim.getEntities({type:"sodium:holo_text"})) e.remove(); }catch(e){}
+  // 🎄 custom UI scoreboard board east of the Menu Wall: backing + 2 stacked panels (title + live hologram lines)
+  fill(24,72,-16, 34,82,-16, "minecraft:gingerbread_block");
+  fill(24,72,-15, 34,72,-15, "minecraft:candy_cane_block");
+  fill(24,82,-15, 34,82,-15, "minecraft:candy_cane_block");
+  fill(24,77,-15, 34,77,-15, "minecraft:candy_cane_block");
+  fill(34,72,-15, 34,82,-15, "minecraft:candy_cane_pole");
+  fill(24,71,-14, 34,71,-14, "minecraft:snow_block");
+  for(let x=25;x<=33;x+=2){ setb(x,83,-15,"minecraft:holiday_light"); }
+  try{ dim.spawnEntity("sodium:ui_panel_scoreboard",{x:29,y:77.2,z:UI_WALL_Z},{}); }catch(e){}
+  try{ dim.spawnEntity("sodium:ui_panel_scoreboard2",{x:29,y:72.2,z:UI_WALL_Z},{}); }catch(e){}
   const xs=[-16,-8,0,8,16];
   UI_PANEL_KEYS.forEach((k,i)=>{
     const row = i<5 ? 0 : 1, col = i%5;

@@ -1,6 +1,6 @@
 // SodiumPvP-BE main script. Created by Lemon Code on behalf of SodiumPvP. Target Minecraft 26.70.
 // Players use HOTBAR ITEMS for everything. Staff use the single /sodium:admin (Custom Command Registry) Admin UI; "!sodium" chat is a fallback.
-import { world, system, ItemStack, GameMode, EnchantmentType, EnchantmentTypes, CommandPermissionLevel } from "@minecraft/server";
+import { world, system, ItemStack, GameMode, EnchantmentType, EnchantmentTypes, CommandPermissionLevel, DisplaySlotId, ObjectiveSortOrder } from "@minecraft/server";
 import { ActionFormData, ModalFormData, MessageFormData } from "@minecraft/server-ui";
 import { KITS, KIT_NAMES, ARENAS, TIERS, tierForPoints } from "./kits.js";
 import { buildLobby, buildArena, buildLobbyAddons, buildUiPanels, UI_PANEL_KEYS, UI_WALL_Z, ARENA_SPOTS, LOBBY_SPOT, SNOW_PAD, PARKOUR_STEPS, PARKOUR_START, BOW_SPOT } from "./arenas.js";
@@ -834,7 +834,9 @@ function handleItemInner(p,id){
 
 // ---------- Christmas scoreboard (per-player sidebar) ----------
 const SB_HEADER="§6§l☃ §e§lSODIUM §f§lPVP §6§l☃";
-function sbObjective(){ let o=safe(()=>world.scoreboard.getObjective("sodium")); if(!o) o=safe(()=>world.scoreboard.addObjective("sodium",SB_HEADER)); return o; }
+function sbObjective(){ let o=safe(()=>world.scoreboard.getObjective("sodium"));
+ if(o && o.displayName!==SB_HEADER){ safe(()=>world.scoreboard.removeObjective("sodium")); o=null; }
+ if(!o) o=safe(()=>world.scoreboard.addObjective("sodium",SB_HEADER)); return o; }
 function updateSidebar(p,force){
   const d=loadData(p);
   if(!d.settings.sidebar){ safe(()=>{ const o=sbObjective(); if(o && o.displayName!==undefined){} }); safe(()=>world.scoreboard.clearPlayerSidebar?.(p)); return; }
@@ -844,6 +846,25 @@ function updateSidebar(p,force){
   sbSet(p,d);
 }
 let _sbPrev=[], _sbKey="";
+let _holoKey="";
+function updateHoloBoard(){
+ try{
+  if(!world.getDynamicProperty("sp_panels_v2")) return;
+  let qn=0; queues.forEach(q=>qn+=q.length);
+  const linesH=[
+   "§fOnline §7- §a"+world.getPlayers().length,
+   "§fIn Queue §7- §e"+qn,
+   "§fFFA §7- §e"+inFFA.size,
+   "§fOwner §7- §6FlyChoppa127",
+   "§fDeveloper §7- §6FlyChoppa127",
+   "§f❄ Christmas §7- §e"+(cdays()===0?"TODAY!":cdays()+"d"),
+   "§6★ §fMerry Christmas!"];
+  const key=linesH.join("|"); if(key===_holoKey) return; _holoKey=key;
+  const dim=world.getDimension("overworld");
+  try{ for(const e of dim.getEntities({type:"sodium:holo_text"})){ if(Math.abs(e.location.x-29)<9) e.remove(); } }catch(e){}
+  linesH.forEach((t,i)=>{ dimCmd(`summon sodium:holo_text "${t}" 29 ${(76.55-i*0.62).toFixed(2)} -13.1`); });
+ }catch(e){}
+}
 function sbSet(p,d){
   // Bedrock's sidebar is SERVER-WIDE (scoreboard objectives setdisplay has no per-player selector),
   // so Player/Kills/Deaths (per-player) show in the actionbar below, and the shared sidebar shows
@@ -854,7 +875,7 @@ function sbSet(p,d){
   // don't pile up at the same score, and unchanged sidebars are not re-sent every second.
   const obj="sodium";
   let qn=0; queues.forEach(q=>qn+=q.length);
-  if(!sbObjective()){ try{ dimCmd(`scoreboard objectives add ${obj} dummy "§6§lSODIUM PVP"`); }catch(e){} }
+  const sbObj=sbObjective();
   const lines=[
     ["§fOnline §7- §a"+world.getPlayers().length,13],
     ["§fIn Queue §7- §e"+qn,12],
@@ -866,10 +887,10 @@ function sbSet(p,d){
   const key=lines.map(l=>l[0]).join("|");
   if(key!==_sbKey){
     const fresh=new Set(lines.map(l=>l[0]));
-    for(const old of _sbPrev){ if(!fresh.has(old)){ try{ dimCmd(`scoreboard players reset "${old}" ${obj}`); }catch(e){} } }
-    try{ dimCmd(`scoreboard players reset "§7Developed by §fFlyChoppa127" ${obj}`); }catch(e){} // clear stale v1 credit line if present
-    for(const [entry,score] of lines){ try{ dimCmd(`scoreboard players set "${entry}" ${obj} ${score}`); }catch(e){} }
-    try{ dimCmd(`scoreboard objectives setdisplay sidebar ${obj}`); }catch(e){}
+    for(const old of _sbPrev){ if(!fresh.has(old)){ try{ sbObj && sbObj.removeParticipant(old); }catch(e){} } }
+    try{ sbObj && sbObj.removeParticipant("§7Developed by §fFlyChoppa127"); }catch(e){} // clear stale v1 credit line if present
+    if(sbObj){ try{ world.scoreboard.setObjectiveAtDisplaySlot(DisplaySlotId.Sidebar,{objective:sbObj,sortOrder:ObjectiveSortOrder.Descending}); }catch(e){}
+      for(const [entry,score] of lines){ try{ sbObj.setScore(entry,score); }catch(e){} } }
     _sbPrev=lines.map(l=>l[0]); _sbKey=key;
   }
   try{ p.onScreenDisplay.setActionBar("§6["+overallTier(d)+"] §f"+p.name+"  §a"+(d.kills||0)+"K §c"+(d.deaths||0)+"D §7· §a"+d.wins+"W §c"+d.losses+"L §7· Streak "+d.streak); }catch(e){}
@@ -979,7 +1000,7 @@ async function adminMenu(p){
 
 // ---------- events ----------
 // 🎄 v1.1.0 UI REBUILD: clicking a Menu Wall panel opens the same menu as its hotbar item.
-const PANEL_ITEM={unranked:"sodium:unranked_duels",ranked:"sodium:ranked_duels",ffa:"sodium:ffa",pvb:"sodium:pvb",rankings:"sodium:rankings",settings:"sodium:settings_menu",layouts:"sodium:edit_kit_layouts",party:"sodium:party",music:"sodium:music",admin:null};
+const PANEL_ITEM={unranked:"sodium:unranked_duels",ranked:"sodium:ranked_duels",ffa:"sodium:ffa",pvb:"sodium:pvb",rankings:"sodium:rankings",settings:"sodium:settings_menu",layouts:"sodium:edit_kit_layouts",party:"sodium:party",music:"sodium:music",admin:null,scoreboard:"sodium:rankings",scoreboard2:"sodium:rankings"};
 world.afterEvents.playerInteractWithEntity.subscribe(e=>{
   try{
     const tid=e.target&&e.target.typeId||"";
@@ -1066,6 +1087,7 @@ system.runInterval(()=>{
       const age=((tick-(ffaSince.get(p.name)??tick))/20); const radius=Math.max(18, 90-age*0.35);
       if(dist>radius){ cmd(p,"effect @s wither 2 1"); if(tick%100===0) tell(p,"§cBorder closing in! Get to the center!"); }
     }
+    updateHoloBoard();
     if(cfg.sidebarEnabled!==false){ const d=loadData(p); if(d.settings.sidebar) sbSet(p,d); }
     { const dd=loadData(p); const inPlay=inMatch.has(p.name)||inFFA.has(p.name);
       { try{ const cfgNow=adminConfig(); const loc2=p.location;
@@ -1115,8 +1137,9 @@ function spBuildNow(){
       }catch(e){}
       world.setDynamicProperty("sp_addons_v2","1");
     }
-    if(!world.getDynamicProperty("sp_panels_v1")){
+    if(!world.getDynamicProperty("sp_panels_v2")){
       try{ buildUiPanels(); }catch(e){}
+      world.setDynamicProperty("sp_panels_v2","1");
       world.setDynamicProperty("sp_panels_v1","1");
     }
     if(!world.getDynamicProperty("sp_npcs")){

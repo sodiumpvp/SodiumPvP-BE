@@ -1,0 +1,17 @@
+{
+ "format_version": "1.10.0",
+ "minecraft:client_entity": {
+  "description": {
+   "identifier": "sodium:holo_text",
+   "materials": {
+    "default": "entity_alphatest"
+   },
+   "textures": {
+    "default": "textures/entity/holo_blank"
+   },
+   "geometry": {
+    "default": "geometry.sodium_holo"
+   }
+  }
+ }
+}
