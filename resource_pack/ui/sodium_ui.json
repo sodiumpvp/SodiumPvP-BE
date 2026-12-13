@@ -7,8 +7,8 @@
   },
   "sodium_logo": {
     "type": "image",
-    "texture": "textures/ui/sodium/logo_gingerbread.png",
-    "size": [ 128, 128 ]
+    "texture": "textures/ui/sodium/logo_sodium.png",
+    "size": [ 213, 128 ]
   },
   "sodium_button_default@common.button": {
     "default_texture": "textures/ui/sodium/button_default.png",

@@ -1,7 +1,7 @@
 {
   "ui_defs": [
     "textures/ui/sodium/panel_christmas.png",
-    "textures/ui/sodium/logo_gingerbread.png",
+    "textures/ui/sodium/logo_sodium.png",
     "textures/ui/sodium/button_default.png",
     "textures/ui/sodium/button_pressed.png",
     "textures/ui/sodium/button_hover.png",
