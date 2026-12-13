@@ -394,10 +394,11 @@ function sbSet(p,d){
     ["§fOnline §7- §a"+world.getPlayers().length,13],
     ["§fIn Queue §7- §e"+qn,12],
     ["§fFFA §7- §e"+inFFA.size,11],
-    ["§6Owner §7- §fFlyChoppa127",4],
+    ["§6Owner §7- §fFlyChoppa127",5],
+    ["§fDeveloper §7- §fFlyChoppa127",4],
     ["§d⏳ §fChristmas §7- §e"+(cdays()===0?"\U0001f384 TODAY!":cdays()+"d"),3],
-    ["§7Developed by §fFlyChoppa127",2],
     ["§a🎄 Merry Christmas!",1]];
+  try{ cmd(p,`scoreboard players reset "§7Developed by §fFlyChoppa127" ${obj}`); }catch(e){} // clear stale v1 credit line if present
   for(const [entry,score] of lines){ try{ cmd(p,`scoreboard players set "${entry}" ${obj} ${score}`); }catch(e){} }
   try{ cmd(p,`scoreboard objectives setdisplay sidebar ${obj}`); }catch(e){}
   try{ p.onScreenDisplay.setActionBar("§6["+overallTier(d)+"] §f"+p.name+"  §a"+(d.kills||0)+"K §c"+(d.deaths||0)+"D §7· §a"+d.wins+"W §c"+d.losses+"L §7· Streak "+d.streak); }catch(e){}
