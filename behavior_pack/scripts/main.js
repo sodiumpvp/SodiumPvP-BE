@@ -805,19 +805,23 @@ async function layoutMenu(p){
   d.layouts[kit]=LAYOUTS[lr.selection][0]; saveData(p,d);
   tell(p,`Layout for ${kit} set to "${LAYOUTS[lr.selection][1]}". Applies next match.`);
 }
+function menuFail(p,id,err){ console.warn("[SodiumPvP-BE] menu error "+id+": "+(err&&err.message||err)); tell(p,"§cThat menu failed to open — error logged to Content Log."); }
 function handleItem(p,item){
   const id=item.typeId;
+  try{ handleItemInner(p,id); }catch(err){ menuFail(p,id,err); }
+}
+function handleItemInner(p,id){
   switch(id){
-    case "sodium:unranked_duels": duelMenu(p,"Unranked"); break;
-    case "sodium:ranked_duels": duelMenu(p,"Ranked"); break;
-    case "sodium:ffa": ffaMenu(p); break;
-    case "sodium:pvb": pvbMenu(p); break;
-    case "sodium:rankings": rankingsMenu(p); break;
-    case "sodium:settings_menu": settingsMenu(p); break;
-    case "sodium:edit_kit_layouts": layoutMenu(p); break;
-    case "sodium:party": partyMenu(p); break;
-    case "sodium:music": musicMenu(p); break;
-    case "sodium:profile": profileMenu(p); break;
+    case "sodium:unranked_duels": duelMenu(p,"Unranked").catch(e=>menuFail(p,id,e)); break;
+    case "sodium:ranked_duels": duelMenu(p,"Ranked").catch(e=>menuFail(p,id,e)); break;
+    case "sodium:ffa": ffaMenu(p).catch(e=>menuFail(p,id,e)); break;
+    case "sodium:pvb": pvbMenu(p).catch(e=>menuFail(p,id,e)); break;
+    case "sodium:rankings": rankingsMenu(p).catch(e=>menuFail(p,id,e)); break;
+    case "sodium:settings_menu": settingsMenu(p).catch(e=>menuFail(p,id,e)); break;
+    case "sodium:edit_kit_layouts": layoutMenu(p).catch(e=>menuFail(p,id,e)); break;
+    case "sodium:party": partyMenu(p).catch(e=>menuFail(p,id,e)); break;
+    case "sodium:music": musicMenu(p).catch(e=>menuFail(p,id,e)); break;
+    case "sodium:profile": profileMenu(p).catch(e=>menuFail(p,id,e)); break;
     case "sodium:forfeit": if(parkour.has(p.name)){ endParkour(p,false); break; } if(bowRange.has(p.name)){ endBow(p,false); break; } if(trainerSess.has(p.name)){ endTrainer(p,"stopped early"); break; } if(inPvB.has(p.name)){ endPvB(p,"quit"); break; } if(inFFA.has(p.name)){ const d=loadData(p); const r=kitRec(d,inFFA.get(p.name)); r.l++; r.streak=0; d.losses++; d.deaths=(d.deaths||0)+1; saveData(p,d); tell(p,"§cLeft FFA."); toLobby(p); break; } forfeit(p); break;
     case "sodium:queue_leave": leaveQueue(p.name); if(!inMatch.has(p.name)&&!inFFA.has(p.name)) giveLobbyHotbar(p); break;
     case "sodium:rematch": tell(p,"Rematch: rejoin a queue from the lobby hotbar — your kit layout is saved."); system.runTimeout(()=>toLobby(p),20); break;
@@ -873,8 +877,9 @@ try{
       }, (origin)=>{
         const p=origin && origin.sourceEntity;
         if(p && p.typeId==="minecraft:player"){
-          if(isAdmin(p)){ adminMenu(p); return { status: 0, message: "Opening SodiumPvP Admin..." }; }
-          return { status: 1, message: "Staff only. (Tag yourself sodium_admin or be OP.)" };
+          if(isAdmin(p)){ tell(p,"§fOpening §6Sodium Admin§f..."); adminMenu(p).catch(e=>menuFail(p,"sodium:admin",e)); return { status: 0, message: "Opening SodiumPvP Admin..." }; }
+          tell(p,"§c§lStaff only.§r §7Make yourself §fOperator§7 (host: Settings → Players → your name → Operator) or add the §fsodium_admin§7 tag, then try again.");
+          return { status: 1, message: "Staff only — you need Operator or the sodium_admin tag." };
         }
         return { status: 1, message: "Players only: run /sodium:admin in-game." };
       });
@@ -1002,7 +1007,7 @@ world.beforeEvents.chatSend.subscribe(e=>{
     const od=loadData(other); if((od.blocked||[]).includes(sender.name)){ e.cancel=true; tell(sender,"§cYour message was blocked — "+other.name+" has blocked you."); return; } } }catch(err){}
   const msg=(e.message||"").trim();
   if(msg===" !sodium"||msg==="!sodium"||msg.toLowerCase()==="/sodium"||msg.toLowerCase()==="!sodium"||msg.toLowerCase()==="/sodium:admin"){ // fallback if the registry command is unavailable
-    e.cancel=true; adminMenu(e.sender);
+    e.cancel=true; adminMenu(e.sender).catch(e2=>menuFail(e.sender,"sodium:admin",e2));
   }
   // rank prefix in chat is handled by nameTag; camp protection: lobby players can't break/place (adventure mode set in toLobby)
 });
@@ -1061,8 +1066,7 @@ system.runInterval(()=>{
 // Auto-build lobby + arenas on first start (all hosts: World, Realm, Dedicated).
 // Ticking areas keep lobby/arenas loaded; keepInventory keeps kits on death (PvP standard).
 let _spAutoBuilt = false;
-system.runInterval(() => {
-  if (_spAutoBuilt) return; _spAutoBuilt = true;
+function spBuildNow(){
   try {
     const spots=[LOBBY_SPOT, ...ARENAS.map(a=>ARENA_SPOTS[a])];
     spots.forEach((s,i)=>dimCmd(`tickingarea add ${s.x-80} ${Math.max(0,s.y-10)} ${s.z-80} ${s.x+80} ${s.y+40} ${s.z+80} sodium_${i}`));
@@ -1071,6 +1075,7 @@ system.runInterval(() => {
       buildLobby();
       for (const a of ARENAS) buildArena(a);
       world.setDynamicProperty("sp_built", "1");
+      world.sendMessage(PREFIX+"§6§lLobby + arenas built! §fWelcome to §lSodiumPvP§r§f \u2014 duels are hotbar slots 1-3. Merry Christmas! \ud83c\udf84");
     }
     if(!world.getDynamicProperty("sp_addons_v2")){
       try{ buildLobbyAddons(); }catch(e){}
@@ -1088,7 +1093,16 @@ system.runInterval(() => {
         safe(()=>{ const v=dim.spawnEntity("minecraft:villager_v2",{x:LOBBY_SPOT.x-6+i*2,y:LOBBY_SPOT.y+1,z:LOBBY_SPOT.z-8}); v.nameTag=label; });
       });
     }
-  } catch (e) {}
+  } catch (e) { console.warn("[SodiumPvP-BE] auto-build error: "+(e&&e.message||e)+"; will retry."); }
+}
+system.runInterval(() => {
+  if (_spAutoBuilt) return;
+  _spAutoBuilt = true;
+  try{ const spots=[LOBBY_SPOT, ...ARENAS.map(a=>ARENA_SPOTS[a])];
+    spots.forEach((s,i)=>dimCmd(`tickingarea add ${s.x-80} ${Math.max(0,s.y-10)} ${s.z-80} ${s.x+80} ${s.y+40} ${s.z+80} sodium_${i}`));
+  }catch(e){}
+  system.runTimeout(()=>spBuildNow(), 120);
+  system.runInterval(()=>{ if(!_spAutoBuilt) return; if(!world.getDynamicProperty("sp_built")) spBuildNow(); }, 200);
 }, 40);
 
 console.warn("[SodiumPvP-BE] Loaded. Hotbar-item menus active. Staff: /sodium:admin (fallback !sodium)");
