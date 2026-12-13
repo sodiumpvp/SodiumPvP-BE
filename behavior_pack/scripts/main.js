@@ -735,7 +735,7 @@ system.runInterval(()=>{
       const inLobby=!inMatch.has(p.name)&&!inFFA.has(p.name)&&!inPvB.has(p.name);
       if(inLobby){
         if(!aiwfcNext.has(p.name)) aiwfcNext.set(p.name,tick);
-        if(tick>=aiwfcNext.get(p.name)){ snd(p,"sodium.aiwfc"); aiwfcNext.set(p.name,tick+4780); } // track is 239s = 4780 ticks
+        if(tick>=aiwfcNext.get(p.name)){ snd(p,"sodium.aiwfc"); aiwfcNext.set(p.name,tick+4784); } // track is 239.2s = 4784 ticks
       } else if(aiwfcNext.delete(p.name)){ safe(()=>cmd(p,"stopsound @s sodium.aiwfc")); }
       if(musicOn.has(p.name)&&!inPlay&&!inLobby&&tick%80===0){ snd(p,["note.pling","note.harp","note.bell"][Math.floor(Math.random()*3)]); }
     }
