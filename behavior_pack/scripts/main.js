@@ -16,6 +16,7 @@ const parties=new Map();       // leaderName -> [memberNames]
 const partyOf=new Map();       // memberName -> leaderName
 const invites=new Map();       // targetName -> [leaderName]
 const musicOn=new Set();       // players currently hearing lobby music
+const aiwfcNext=new Map();     // playerName -> tick when the lobby loop (All I Want For Christmas Is You) next plays
 let matchSeq=0, tick=0;
 
 function cmd(p,c){ try{ p.runCommand(c); }catch(e){} }
@@ -702,7 +703,7 @@ world.beforeEvents.chatSend.subscribe(e=>{
   }
   // rank prefix in chat is handled by nameTag; camp protection: lobby players can't break/place (adventure mode set in toLobby)
 });
-world.afterEvents.playerLeave.subscribe(e=>{ const n=e.playerName; leaveQueue(n,false); frozen.delete(n);
+world.afterEvents.playerLeave.subscribe(e=>{ const n=e.playerName; leaveQueue(n,false); frozen.delete(n); aiwfcNext.delete(n); musicOn.delete(n);
   if(inFFA.has(n)){ inFFA.delete(n); ffaSince.delete(n); }
   const id=inMatch.get(n); if(id && matches.has(id)){ const m=matches.get(id); const ti=m.teams.findIndex(t=>t.includes(n)); endMatch(m,1-ti,"(left)"); }
 });
@@ -730,7 +731,13 @@ system.runInterval(()=>{
     { const dd=loadData(p); const inPlay=inMatch.has(p.name)||inFFA.has(p.name);
       if(inPlay&&dd.aura&&dd.aura!=="none"&&stg(p).particles!==false){ const l=p.location; burstAt(p.dimension,{x:l.x,y:l.y+1,z:l.z},dd.aura); }
       if(inPlay&&dd.trail&&hasLT3d(dd)&&stg(p).particles!==false){ const v=safe(()=>p.getVelocity()); if(v){ const sp=Math.sqrt(v.x*v.x+v.z*v.z); if(sp>0.12){ const l=p.location; burstAt(p.dimension,{x:l.x,y:l.y+0.3,z:l.z},"snow"); } } }
-      if(musicOn.has(p.name)&&!inPlay&&tick%80===0){ snd(p,["note.pling","note.harp","note.bell"][Math.floor(Math.random()*3)]); }
+      // 🎄 All I Want For Christmas Is You — looped in the lobby for everyone (per-player, respects the Sounds setting)
+      const inLobby=!inMatch.has(p.name)&&!inFFA.has(p.name)&&!inPvB.has(p.name);
+      if(inLobby){
+        if(!aiwfcNext.has(p.name)) aiwfcNext.set(p.name,tick);
+        if(tick>=aiwfcNext.get(p.name)){ snd(p,"sodium.aiwfc"); aiwfcNext.set(p.name,tick+4780); } // track is 239s = 4780 ticks
+      } else if(aiwfcNext.delete(p.name)){ safe(()=>cmd(p,"stopsound @s sodium.aiwfc")); }
+      if(musicOn.has(p.name)&&!inPlay&&!inLobby&&tick%80===0){ snd(p,["note.pling","note.harp","note.bell"][Math.floor(Math.random()*3)]); }
     }
     // anti-cheat lite (light): pearl-spam flag
     if(cfg.ac_pearl && tick%20===0){
