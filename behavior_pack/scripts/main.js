@@ -3,7 +3,7 @@
 import { world, system, ItemStack, GameMode, EnchantmentType, EnchantmentTypes, CommandPermissionLevel } from "@minecraft/server";
 import { ActionFormData, ModalFormData, MessageFormData } from "@minecraft/server-ui";
 import { KITS, KIT_NAMES, ARENAS, TIERS, tierForPoints } from "./kits.js";
-import { buildLobby, buildArena, buildLobbyAddons, ARENA_SPOTS, LOBBY_SPOT, SNOW_PAD, PARKOUR_STEPS, PARKOUR_START, BOW_SPOT } from "./arenas.js";
+import { buildLobby, buildArena, buildLobbyAddons, buildUiPanels, UI_PANEL_KEYS, UI_WALL_Z, ARENA_SPOTS, LOBBY_SPOT, SNOW_PAD, PARKOUR_STEPS, PARKOUR_START, BOW_SPOT } from "./arenas.js";
 
 const PREFIX="§6❄ SodiumPvP §7| §f";
 const queues=new Map();        // key -> [playerName]
@@ -965,6 +965,23 @@ async function adminMenu(p){
 }
 
 // ---------- events ----------
+// 🎄 v1.1.0 UI REBUILD: clicking a Menu Wall panel opens the same menu as its hotbar item.
+const PANEL_ITEM={unranked:"sodium:unranked_duels",ranked:"sodium:ranked_duels",ffa:"sodium:ffa",pvb:"sodium:pvb",rankings:"sodium:rankings",settings:"sodium:settings_menu",layouts:"sodium:edit_kit_layouts",party:"sodium:party",music:"sodium:music",admin:null};
+world.afterEvents.playerInteractWithEntity.subscribe(e=>{
+  try{
+    const tid=e.target&&e.target.typeId||"";
+    if(!tid.startsWith("sodium:ui_panel_")) return;
+    const key=tid.slice("sodium:ui_panel_".length);
+    const p=e.player; if(!p) return;
+    snd(p,"note.pling",1,1.4);
+    if(key==="admin"){
+      if(isAdmin(p)){ p.sendMessage(PREFIX+"§fOpening §lSodium Admin§r§f..."); adminMenu(p).catch(err=>menuFail(p,"sodium:admin",err)); }
+      else p.sendMessage(PREFIX+"§cThat panel is staff only.");
+      return;
+    }
+    const id=PANEL_ITEM[key]; if(id) handleItem(p,id);
+  }catch(err){}
+});
 world.afterEvents.playerSpawn.subscribe(e=>{
   const p=e.player; if(!p) return;
   system.runTimeout(()=>{ if(!inMatch.has(p.name)&&!inFFA.has(p.name)) toLobby(p); applyNameTag(p); }, 5);
@@ -1084,6 +1101,10 @@ function spBuildNow(){
         const g2=dim2.spawnEntity("minecraft:snow_golem",{x:38,y:73,z:4}); g2.nameTag="🏹 Bow Range — aim east!";
       }catch(e){}
       world.setDynamicProperty("sp_addons_v2","1");
+    }
+    if(!world.getDynamicProperty("sp_panels_v1")){
+      try{ buildUiPanels(); }catch(e){}
+      world.setDynamicProperty("sp_panels_v1","1");
     }
     if(!world.getDynamicProperty("sp_npcs")){
       world.setDynamicProperty("sp_npcs","1");

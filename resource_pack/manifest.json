@@ -4,13 +4,13 @@
     "name": "SodiumPvP-BE (Resources)",
     "description": "SodiumPvP Bedrock Christmas Duels resources. Created by Lemon Code, an AI agent, on behalf of the SodiumPvP server team. Target: Minecraft 26.70.",
     "uuid": "48ef8159-7c63-4121-bc5d-2e3918ffa1e7",
-    "version": [1, 0, 0],
+    "version": [1, 1, 0],
     "min_engine_version": [1, 21, 0]
   },
   "modules": [
-    { "type": "resources", "uuid": "59a8f54b-cc76-4944-ab40-06caf4afbe10", "version": [1, 0, 0] }
+    { "type": "resources", "uuid": "59a8f54b-cc76-4944-ab40-06caf4afbe10", "version": [1, 1, 0] }
   ],
   "dependencies": [
-    { "uuid": "e69a9833-3258-4816-99e5-e78346809686", "version": [1, 0, 0] }
+    { "uuid": "e69a9833-3258-4816-99e5-e78346809686", "version": [1, 1, 0] }
   ]
 }

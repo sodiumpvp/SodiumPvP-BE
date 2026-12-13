@@ -1,0 +1,19 @@
+{
+ "format_version": "1.10.0",
+ "render_controllers": {
+  "controller.render.sodium_ui_panel": {
+   "geometry": {
+    "default": "$g"
+   },
+   "materials": [
+    {
+     "*": "Material.default"
+    }
+   ],
+   "textures": {
+    "default": "$t"
+   },
+   "is_hurt_color": false
+  }
+ }
+}

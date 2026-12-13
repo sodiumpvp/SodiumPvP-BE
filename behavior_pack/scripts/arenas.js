@@ -31,6 +31,31 @@ export function buildLobbyAddons(){
   fill(51,73,-3, 51,73,-1, "minecraft:oak_planks"); // target shelves (stands sit at y=74)
   fill(51,73,-8, 51,73,-6, "minecraft:oak_planks");
   fill(51,73,2, 51,73,4, "minecraft:oak_planks");
+  buildUiPanels();
+}
+// 🎄 v1.1.0 CUSTOM UI REBUILD: in-world Menu Wall north of lobby spawn. 10 textured panels (6x4.5 blocks),
+// 5 per row x 2 rows at z=-14, facing spawn (+z). Clicking a panel opens the same menu as its hotbar item
+// (wired in main.js via playerInteractWithEntity). Wall: gingerbread backing, candy pillars, garland top.
+export const UI_PANEL_KEYS=["unranked","ranked","ffa","pvb","rankings","settings","layouts","party","music","admin"];
+export const UI_WALL_Z=-14;
+export function buildUiPanels(){
+  const dim=world.getDimension("overworld");
+  // backing wall + frame
+  fill(-22,72,-16, 22,82,-16, "minecraft:gingerbread_block");
+  fill(-22,72,-15, 22,72,-15, "minecraft:candy_cane_block");
+  fill(-22,82,-15, 22,82,-15, "minecraft:candy_cane_block");
+  fill(-22,77,-15, 22,77,-15, "minecraft:candy_cane_block");
+  for(const px of [-22,-11,0,11,22]){ fill(px,72,-15, px,82,-15, "minecraft:candy_cane_pole"); }
+  for(let x=-21;x<=21;x+=2){ setb(x,83,-15,"minecraft:holiday_light"); }
+  fill(-22,71,-14, 22,71,-14, "minecraft:snow_block");
+  // clear old panels then spawn fresh
+  for(const k of UI_PANEL_KEYS){ try{ for(const e of dim.getEntities({type:`sodium:ui_panel_${k}`})) e.remove(); }catch(e){} }
+  const xs=[-16,-8,0,8,16];
+  UI_PANEL_KEYS.forEach((k,i)=>{
+    const row = i<5 ? 0 : 1, col = i%5;
+    const y = row===1 ? 77.2 : 72.2; // entity origin = bottom center of panel
+    try{ dim.spawnEntity(`sodium:ui_panel_${k}`, {x:xs[col], y:y, z:UI_WALL_Z}, {}); }catch(e){}
+  });
 }
 // Arena anchor points (well away from lobby island). a/b = team spawns; x/z/y = arena center reference.
 export const ARENA_SPOTS={

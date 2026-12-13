@@ -1,0 +1,42 @@
+{
+ "format_version": "1.16.0",
+ "minecraft:entity": {
+  "description": {
+   "identifier": "sodium:ui_panel_unranked",
+   "is_spawnable": false,
+   "is_summonable": true,
+   "is_experimental": false
+  },
+  "components": {
+   "minecraft:type_family": {
+    "family": [
+     "sodium_ui_panel",
+     "structure"
+    ]
+   },
+   "minecraft:physics": {
+    "has_collision": false,
+    "has_gravity": false
+   },
+   "minecraft:pushable": {
+    "is_pushable": false,
+    "is_pushable_by_piston": false
+   },
+   "minecraft:damage_sensor": {
+    "triggers": [
+     {
+      "cause": "all",
+      "deals_damage": false
+     }
+    ]
+   },
+   "minecraft:health": {
+    "value": 1000000,
+    "max": 1000000
+   },
+   "minecraft:nameable": {
+    "always_when": true
+   }
+  }
+ }
+}

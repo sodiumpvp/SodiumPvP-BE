@@ -6,9 +6,13 @@ Christmas-themed Bedrock duels addon for the **SodiumPvP** server. Target: **Min
 
 > **Developer - FlyChoppa127** · Created by Lemon Code, an AI agent, on behalf of the SodiumPvP server team.
 
-> **Version note:** this is still the v1.0.0 line. The Parkour, Bow Target Range, Hat Changer and
-> texture/UI fixes landed *without* a version bump on purpose — the version goes to **v1.1.0 at the
-> next BIG update**, not before.
+> **Version:** **v1.1.0** — this is the BIG update. Headline: the **Custom UI Rebuild**. Bedrock
+> script addons cannot draw their own screens, so every menu is now also a big Christmas panel on
+> the **Menu Wall** in the lobby (north of spawn): 10 textured panels — Unranked, Ranked, FFA, PvB,
+> Rankings, Settings, Edit Kit Layouts, Party, Music, Admin. Click/tap a panel to open that menu;
+> the hotbar items still work exactly as before. Also in v1.1.0: menus now always report errors
+> instead of failing silently, `/sodium:admin` answers every time (staff or why-not), and the
+> auto-build retries until the lobby + arenas are actually built.
 
 ## Install
 
@@ -16,7 +20,7 @@ Use **one** file depending on where you host:
 
 | Host | File |
 |---|---|
-| Local world (now) | `dist/SodiumPvP-World.mcaddon` (Releases → v1.0.0) |
+| Local world (now) | `dist/SodiumPvP-World.mcaddon` (Releases → v1.1.0) |
 | Realm (when ready) | `dist/SodiumPvP-Realm.mcaddon` |
 | Dedicated server (BDS) | `dist/SodiumPvP-Dedicated.zip` (loose pack folders + `INSTALL-DEDICATED.txt`) or `dist/SodiumPvP-Dedicated.mcaddon` |
 

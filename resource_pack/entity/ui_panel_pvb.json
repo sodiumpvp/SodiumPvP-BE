@@ -1,0 +1,20 @@
+{
+ "format_version": "1.10.0",
+ "minecraft:client_entity": {
+  "description": {
+   "identifier": "sodium:ui_panel_pvb",
+   "materials": {
+    "default": "entity_alphatest"
+   },
+   "textures": {
+    "default": "textures/entity/ui_panel_pvb"
+   },
+   "geometry": {
+    "default": "geometry.sodium_ui_panel"
+   },
+   "render_controllers": [
+    "controller.render.sodium_ui_panel"
+   ]
+  }
+ }
+}
