@@ -6,79 +6,143 @@ Christmas-themed Bedrock duels addon for the **SodiumPvP** server. Target: **Min
 
 > **Developer - FlyChoppa127** · Created by Lemon Code, an AI agent, on behalf of the SodiumPvP server team.
 
+> **Version note:** this is still the v1.0.0 line. The Parkour, Bow Target Range, Hat Changer and
+> texture/UI fixes landed *without* a version bump on purpose — the version goes to **v1.1.0 at the
+> next BIG update**, not before.
+
 ## Install
 
 Use **one** file depending on where you host:
 
 | Host | File |
 |---|---|
-| Local world / BDS (now) | `dist/SodiumPvP-World.mcaddon` |
+| Local world (now) | `dist/SodiumPvP-World.mcaddon` (Releases → v1.0.0) |
 | Realm (when ready) | `dist/SodiumPvP-Realm.mcaddon` |
 | Dedicated server (BDS) | `dist/SodiumPvP-Dedicated.zip` (loose pack folders + `INSTALL-DEDICATED.txt`) or `dist/SodiumPvP-Dedicated.mcaddon` |
 
-Identical gameplay — only the packaging/host differs. Double-click the `.mcaddon` to import, then activate **both** packs (Behavior + Resources) on your world: *World → Edit → Behavior Packs / Resource Packs*. Turn on **Beta APIs / Holiday Creator features** if your version asks (scripting needs experimental toggles on some builds).
+Identical gameplay — only the packaging/host differs. Double-click the `.mcaddon` to import, then
+activate **both** packs (Behavior + Resources) on your world: *World → Edit → Behavior Packs /
+Resource Packs*. Turn on **Beta APIs / Holiday Creator features** if your version asks (the script
+needs the experimental toggles on some builds).
 
 ### First setup (admin, in-game)
+
 1. Join as OP (or tag yourself `sodium_admin`).
 2. Chat **`!sodium`** → **🏗 Build / Rebuild Lobby**, then **⚔ Build / Rebuild Arenas**.
+   (On a fresh world the lobby + arenas also auto-build on first load, and ticking areas +
+   keepInventory are set automatically. Existing worlds get the Parkour / Bow Range structures
+   added automatically on the next load — no rebuild needed for those.)
 3. Players spawn in the lobby with the hotbar below. Done — everything else is hotbar items.
 
 ## Lobby hotbar (players use items, no commands)
+
+Professionally spaced, duels first:
 
 | Slot | Item |
 |---|---|
 | 1 | ❄ Unranked Duels |
 | 2 | 🏆 Ranked Duels (Ranked Queue) |
 | 3 | ⚔ FFA |
-| 4 | ❄ branded filler |
+| 4 | ❄ PvB Practice (player vs bots, pick a difficulty) |
 | 5 | 📊 Rankings (center) |
-| 6 | ❄ branded filler |
+| 6 | 👥 Party |
 | 7 | ⚙ Settings |
-| 8 | ❄ branded filler |
+| 8 | 🎵 Lobby Music |
 | 9 | 🎒 Edit Kit Layouts |
 
-In a match: kit items + **Forfeit** in slot 9. Dead players spectate with a rematch/spectate item. Queue leave item appears in slot 9 while waiting.
+In a match: kit items + **Forfeit** in slot 9. Dead players spectate with rematch/spectate items.
+A queue-leave item appears in slot 9 while waiting.
+
+## 🎄 Lobby Activities (new)
+
+Open **Rankings (slot 5) → 👤 My Profile → 🎄 Lobby Activities**:
+
+- **⛷ Parkour Course** — 9 floating ice platforms zig-zagging west of the lobby (follow the
+  snow-golem host). Hit every checkpoint, finish on the **gold platform**. Falling sends you back
+  to your last checkpoint. Your best time is saved; beating it earns a cookie + golden carrot.
+  Leave any time with the **Leave** item in slot 9.
+- **🏹 Bow Target Range** — east of the lobby (snow-golem host, aim east). 45 seconds: gold
+  bullseye = **3 pts**, side targets = **2 pts**. Best score is saved; 27+ pts is a perfect range
+  (+cookie). Leave any time with the **Leave** item in slot 9.
+- **🎩 Hat Changer** — rank-earned wearable hats (see Cosmetics below), applied instantly with
+  `setEquipment` and **re-applied automatically every time you return to the lobby**. Remove them
+  any time from the same menu.
 
 ## Kits (12 McTier, Subtier ladder empty)
 
-Sword · Pot · DiaPot (steak) · NethPot (gaps) · MoneySMP · UHC · DiaSMP · Axe · Mace · Spear Mace · Crystal PvP · Cart (red shulker boxes of TNT minecarts)
-
-Contents are locked in `docs/KITS-AND-ZEN.md` from researched templates + admin screenshots. **Sword = armor + sword only.** Saved kit layouts change slot order only — never items.
+Sword · Pot · DiaPot · NethPot · Axe · Mace · UHC · DiaSMP · MoneySMP · Spear Mace · Crystal PvP · Cart.
+All Subtier kits were deleted except **Cart**, which moved up to
+McTier. Saved layouts are just how *you* organize your kit — pro preset layouts are built in too.
 
 ## Ranks & rankings
-Per-kit McTier points → **LT5 → HT5 → LT4 → HT4 → LT3 → HT3 → LT2 → HT2 → LT1 → HT1**, shown as `[LT5]` by your name (nametag + actionbar + title on tier-up). Rankings item = per-kit leaderboards (W/L, streak, recent matches). Ranked wins add points; unranked wins don't move tiers.
+
+- Tiers **LT5 → HT1**, shown by your name (nametag/chat), on the sidebar, and in kill messages.
+- Unranked queue uses McTier kits; **Ranked Queue is McTier-only**. FFA is its own mode.
+- **Rankings** item = per-kit leaderboards with W/L records, your profile, tier progress bars,
+  match history/recap, monthly podium, and profile/cosmetics/block-list access.
+
+## Cosmetics (earn by rank)
+
+Via **Rankings → My Profile → 🎨 Cosmetics (LT3+)** — settings-tier cosmetics need overall **LT3+**:
+
+| Cosmetic | Requirement |
+|---|---|
+| Nickname colour, kill effect, sprint trail, aura, custom kill message | LT3+ |
+| ⛄ Snow Cap Hat, 🎄 Ornament Tree-Topper Hat | LT3+ (wear instantly, auto re-equipped in lobby) |
+| 🎅 Santa Hat (item) | HT3+ |
+| 🎁 Gift Box Hat | HT2+ (wear instantly) |
+| 🎁 Present Backpack (item) | HT1+ |
 
 ## Admin — everything in one UI
-Chat **`!sodium`** (staff only): build lobby/arenas, freeze players, set/reset tiers & stats, broadcast, anti-cheat-lite toggles (reach / pearl-spam / kill-aura log / auto-freeze), scoreboard on/off, clear queues, add admins, server status. Players never need commands.
+
+Players never type commands. Staff chat **`!sodium`** for the single Admin UI: rebuild
+lobby/arenas, broadcast, clear, freeze, kit/queue controls, anti-cheat-lite toggles
+(reach / pearl-spam / killaura-suspect + staff log), tournament bracket, and server settings —
+it customizes everything.
 
 ## Christmas everywhere
-Snowy lobby island with giant tree, market, ice rink, Santa's cabin, candy pillars; floating **SODIUMPVP** logo in the air; arenas Frostbite Peaks, Candyland, Gingerbread Village, North Pole (FFA/BR with shrinking border); 18 custom Christmas decor blocks; gingerbread-cookie logo (`docs/sodiumpvp-logo.png`, also the FINAL scoreboard header art); branded pause-menu labels via language keys (*Keep Having fun on SodiumPvP* / *Leave SodiumPvP :)* — verify keys against your 26.70 build).
+
+Snowy lobby island with giant tree, market, ice rink and cabins, a huge floating **SODIUMPVP**
+logo in the air, candy-cane pillars, garland lights, NPC hosts (Build-the-Snowman pad, monthly
+podium, Parkour + Bow Range hosts), snowfall, Christmas kill messages, ranked-win fireworks,
+days-till-Christmas countdown, and a **looping 4-song lobby playlist**:
+
+1. 🎄 *All I Want For Christmas Is You* · 2. ⛄ *Snowman — Sia* ·
+3. 🎅 *Last Christmas — Wham!* · 4. 💌 *Santa Tell Me — Ariana Grande*
+
+Pause menu is branded too: **Keep Having fun on SodiumPvP** / **Leave SodiumPvP :)**
+
+### Scoreboard (sidebar)
+
+SodiumPvP logo · Player · Online · Kills · Deaths · In Queue · FFA ·
+**Owner - FlyChoppa127** · **Developer - FlyChoppa127** · days till Christmas · Merry Christmas!
 
 ## Layout
-- `behavior_pack/scripts/main.js` — hotbar menus, queues, matches, ranks, admin UI, scoreboard, events
-- `behavior_pack/scripts/kits.js` — all 12 kit contents/arenas/tiers
-- `behavior_pack/scripts/arenas.js` — lobby + arena builder + floating logo
-- `docs/KITS-AND-ZEN.md` — full kit spec, Zen compatibility notes, build list
 
-## Not verified in-game
-This was built and syntax-validated in a workspace (no Minecraft client). First launch checklist: activate packs → `!sodium` build → join a 1v1 → check kit delivery, spectate item, and pause-menu labels in 26.70; adjust lang keys / API versions if your build differs.
+```
+behavior_pack/   scripts (main.js, kits.js, arenas.js), items, blocks, entities
+resource_pack/   textures (items, UI icons incl. logo + activity icons), UI defs, sounds/music (4 OGGs), texts
+docs/            logo, UI mockups, texture previews
+tools/           build_all.py, build_dedicated.py (+ texture generators)
+dist/            SodiumPvP-World.mcaddon · SodiumPvP-Realm.mcaddon · SodiumPvP-Dedicated.zip/.mcaddon
+```
+
+Rebuild the packs after any source change:
+
+```bash
+python3 tools/build_all.py && python3 tools/build_dedicated.py
+```
+
+## Not verified in-game (please test on 26.70)
+
+- Parkour checkpoints/fall-respawn, Bow Range target scoring (armor-stand hits), and hat
+  equip/re-equip in Survival↔Adventure lobby switching.
+- Lobby song loop playback, pause-menu wording, potion gives, PvB bot behavior, and the
+  wearable-slot limits for block-based hats (Snow Cap / Tree-Topper / Gift Box are full blocks
+  worn on the head — they render as cubes by design).
 
 ## Dedicated server (BDS) build
 
-`tools/build_dedicated.py` builds it from the same source packs: own UUIDs, lobby + arenas auto-build on first start, and BDS folder layout (`worlds/<world>/behavior_packs` + `resource_packs`). Gameplay/scripts identical to World/Realm.
-
-## Latest features (Dec 2026 batch)
-- 🏁 **Best-of-3 Series** queue option in Unranked/Ranked Duels (first to 2 rounds; points count once at the end)
-- 👤 **Player Profile** (in Rankings menu) with per-kit tiers + progress to next tier; 🎨 **LT3+ cosmetics**: nickname colour, kill effect, sprint trail, aura, custom kill message
-- 👥 **Party item** (hotbar slot 6): create/invite/accept, queue with party · 🎵 **Lobby Music item** (slot 8) + Settings toggle
-- 🚫 **Block Player** (in Profile) · ❄ **Match Recap Card** after every duel (kills/damage/hits/time)
-- ⛄ **Build-the-Snowman** host NPC + 🎄 **Monthly Podium** NPCs at spawn (most wins this month) · 🎅 **Christmas Day Midnight Event**
-- 🎄 **All I Want For Christmas Is You** looped in the lobby for everyone (starts on entering the lobby, stops in matches), also playable from the 🎵 Music item and during the Christmas Day Midnight Event
-- 🎵 Lobby song-loop playlist (planned): All I Want For Christmas Is You ✅ · Snowman – Sia ✅ · Last Christmas – Wham! ✅ · Santa Tell Me – Ariana Grande ✅
-
-## Latest batch (Dec 2026)
-- ⛄ **Build-the-Snowman zone** — snow pad in the south-west lobby (candy-cane border). Admin UI toggle **Snowman Zone on/off**; step on the pad → Survival + snow blocks/pumpkin/carrot, step off → Adventure.
-- 🏆 **Tournament mode** — Admin UI **Start Tournament (Sword)**: takes up to 8 lobby players, single-elimination bracket, winner advances automatically, champion announced server-wide with fireworks + bonus kills.
-- 🍪 **Gingerbread logo LOCKED** — final version is `docs/scoreboard-gingerbread-logo-FINAL.png` / `docs/sodiumpvp-logo.png`: pixel gingerbread SODIUM PVP letters (white icing outline, sprinkles, sword/shield/cube icons), knight on top, gem frame, black background. Also set as both packs' `pack_icon.png`. No more logo revisions.
-- 💎 **Crystal PvP confirmed McTier** — ranked-eligible kit in the McTier list (final call locked).
-- 🎅🎁 **Rank cosmetics (wearable items)** — earned by overall tier in Profile → Cosmetics: 🎅 **Santa Hat at HT3+**, 🎁 **Present Backpack at HT1** (wearable armour-slot items). LT3+ menu cosmetics unchanged.
+Use `dist/SodiumPvP-Dedicated.zip`: copy `behavior_pack/` + `resource_pack/` into the BDS
+`behavior_packs/` / `resource_packs/` folders, add both to your world/server.properties pack list,
+restart, then run the First setup steps above. See `INSTALL-DEDICATED.txt` inside the zip.

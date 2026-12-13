@@ -5,6 +5,33 @@ function fill(x1,y1,z1,x2,y2,z2,b){ dc(`fill ${x1} ${y1} ${z1} ${x2} ${y2} ${z2}
 function setb(x,y,z,b){ dc(`setblock ${x} ${y} ${z} ${b}`); }
 export const LOBBY_SPOT={x:0,y:72,z:8};
 export const SNOW_PAD={x1:-36,x2:-21,z1:20,z2:35,y:72}; // Build-the-Snowman building zone (south-west lobby)
+// 🎄 Lobby Activities (added without version bump): Parkour course (west, over the rink) + Bow Target Range (east).
+export const PARKOUR_STEPS=[{x:-40,y:74,z:-12},{x:-36,y:75,z:-7},{x:-32,y:76,z:-2},{x:-28,y:77,z:3},{x:-32,y:79,z:8},{x:-36,y:80,z:3},{x:-40,y:81,z:-2},{x:-36,y:83,z:-7},{x:-32,y:84,z:-12}];
+export const PARKOUR_START={x:-40,y:75,z:-12};
+export const BOW_SPOT={x:40,y:73,z:-2};
+export function buildLobbyAddons(){
+  // ---- Parkour: floating packed-ice platforms zig-zagging west, gold finish ----
+  for(const st of PARKOUR_STEPS){
+    const fin = st===PARKOUR_STEPS[PARKOUR_STEPS.length-1];
+    fill(st.x-1,st.y,st.z-1, st.x+1,st.y,st.z+1, fin?"minecraft:gold_block":"minecraft:packed_ice");
+    fill(st.x,st.y-1,st.z, st.x,st.y-1,st.z, "minecraft:candy_cane_block");
+    for(let y=72;y<st.y;y++) setb(st.x,y,st.z,"minecraft:packed_ice");
+    if(fin){ for(const dx of [-2,2]) for(const dz of [-2,2]) setb(st.x+dx,st.y,st.z+dz,"minecraft:red_concrete"); }
+    else setb(st.x+2,st.y,st.z,"minecraft:red_concrete");
+  }
+  // ---- Bow Target Range: firing platform east, target wall with rings ----
+  fill(36,72,-6, 44,72,2, "minecraft:packed_ice");
+  fill(45,72,-3, 50,72,-1, "minecraft:red_concrete"); // lane marking
+  for(const [cx,cz] of [[36,-6],[36,2],[44,-6],[44,2]]){ for(let y=73;y<=77;y++) setb(cx,y,cz,"minecraft:candy_cane_block"); setb(cx,78,cz,"minecraft:ornament_block"); }
+  fill(52,72,-10, 52,80,6, "minecraft:white_concrete"); // back wall
+  const ring=(cy,cz,r,mat)=>{ for(let dy=-r;dy<=r;dy++) for(let dz=-r;dz<=r;dz++){ const d=Math.round(Math.hypot(dy,dz)); if(d===r) setb(52,cy+dy,cz+dz,mat); } };
+  ring(76,-2,3,"minecraft:white_concrete"); ring(76,-2,2,"minecraft:red_concrete"); setb(52,76,-2,"minecraft:gold_block"); // bullseye = 3 pts
+  ring(75,-7,2,"minecraft:red_concrete"); setb(52,75,-7,"minecraft:gold_block"); // side = 2 pts
+  ring(75,3,2,"minecraft:red_concrete"); setb(52,75,3,"minecraft:gold_block");   // side = 2 pts
+  fill(51,73,-3, 51,73,-1, "minecraft:oak_planks"); // target shelves (stands sit at y=74)
+  fill(51,73,-8, 51,73,-6, "minecraft:oak_planks");
+  fill(51,73,2, 51,73,4, "minecraft:oak_planks");
+}
 // Arena anchor points (well away from lobby island). a/b = team spawns; x/z/y = arena center reference.
 export const ARENA_SPOTS={
  "Frostbite Peaks":{x:600,y:70,z:0, a:{x:585,y:72,z:0}, b:{x:615,y:72,z:0}},
@@ -98,6 +125,7 @@ export function buildLobby(){
   for(const [cx,cz] of [[SNOW_PAD.x1,SNOW_PAD.z1],[SNOW_PAD.x2,SNOW_PAD.z1],[SNOW_PAD.x1,SNOW_PAD.z2],[SNOW_PAD.x2,SNOW_PAD.z2]]){ fill(cx,73,cz,cx,76,cz,"sodium:candy_cane_pole"); setb(cx,77,cz,"sodium:ornament_block"); }
   // floating SODIUMPVP logo in the air above the plaza
   buildLogo(0,118,0,1,"minecraft:packed_ice",2);
+  buildLobbyAddons();
   dc("setworldspawn 0 72 8");
   dc("tellraw @a {\"rawtext\":[{\"text\":\"§6❄ SodiumPvP Lobby built! Merry Christmas!\"}]}");
 }

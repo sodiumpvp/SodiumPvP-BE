@@ -3,7 +3,7 @@
 import { world, system, ItemStack, GameMode, EnchantmentType } from "@minecraft/server";
 import { ActionFormData, ModalFormData, MessageFormData } from "@minecraft/server-ui";
 import { KITS, KIT_NAMES, ARENAS, TIERS, tierForPoints } from "./kits.js";
-import { buildLobby, buildArena, ARENA_SPOTS, LOBBY_SPOT, SNOW_PAD } from "./arenas.js";
+import { buildLobby, buildArena, buildLobbyAddons, ARENA_SPOTS, LOBBY_SPOT, SNOW_PAD, PARKOUR_STEPS, PARKOUR_START, BOW_SPOT } from "./arenas.js";
 
 const PREFIX="§6❄ SodiumPvP §7| §f";
 const queues=new Map();        // key -> [playerName]
@@ -15,7 +15,7 @@ const frozen=new Set();        // admin-frozen names
 const parties=new Map();       // leaderName -> [memberNames]
 const partyOf=new Map();       // memberName -> leaderName
 const invites=new Map();       // targetName -> [leaderName]
-const musicOn=new Set();
+const musicOn=new Set(); // lobby chimes toggle (parkour/bow maps below with Activities)
 const snowPadPlayers=new Set(); // names currently in survival on the snowman build pad
 let tourney=null; // {round, pairs:[[a,b]...], wins:[names], kit}       // players currently hearing lobby music
 const aiwfcNext=new Map();     // playerName -> {tick, idx} lobby song playlist loop state
@@ -56,7 +56,7 @@ const EFFECT_PARTICLES={snow:["minecraft:basic_smoke_particle"],candy:["minecraf
 function burstAt(dim,loc,eff){ const list=[...(EFFECT_PARTICLES[eff]||[]),"minecraft:basic_smoke_particle","minecraft:endrod","minecraft:basic_bubble_particle"]; for(const id of list){ try{ dim.spawnParticle(id,loc); return; }catch(e){} } }
 function burst(p){ if(stg(p).particles===false) return; try{ burstAt(p.dimension,p.location); }catch(e){} }
 function burstKill(p){ if(stg(p).particles===false) return; try{ const d=loadData(p),l=p.location; burstAt(p.dimension,{x:l.x,y:l.y+1,z:l.z}, d.killEffect||"snow"); }catch(e){} }
-function defaultData(){ return { wins:0, losses:0, kills:0, deaths:0, streak:0, bestStreak:0, kits:{}, settings:{sidebar:true,titles:true,particles:true,sounds:true,autoRequeue:false,music:false}, layouts:{}, history:[], blocked:[], nickColor:"", killEffect:"snow", trail:false, aura:"none", killMsg:"", monthKey:"", monthWins:0 }; }
+function defaultData(){ return { wins:0, losses:0, kills:0, deaths:0, streak:0, bestStreak:0, kits:{}, settings:{sidebar:true,titles:true,particles:true,sounds:true,autoRequeue:false,music:false}, layouts:{}, history:[], blocked:[], nickColor:"", killEffect:"snow", trail:false, aura:"none", killMsg:"", monthKey:"", monthWins:0, parkBest:0, bowBest:0, hat:"", hatSlot:"Head" }; }
 function loadData(p){
   const raw=safe(()=>world.getDynamicProperty("sp_"+p.name));
   if(!raw) return defaultData();
@@ -148,8 +148,10 @@ function giveLobbyHotbar(p){
   for(const s of ["Head","Chest","Legs","Feet"]) safe(()=>eq.setEquipment(s, undefined));
   const items=["sodium:unranked_duels","sodium:ranked_duels","sodium:ffa","sodium:pvb","sodium:rankings","sodium:party","sodium:settings_menu","sodium:music","sodium:edit_kit_layouts"];
   items.forEach((id,i)=>{ try{ inv.setItem(i,new ItemStack(id)); }catch(e){} });
+  const hd=loadData(p); // re-apply saved hat (cosmetic, rank-earned)
+  if(hd.hat){ try{ p.getComponent("minecraft:equippable").setEquipment(hd.hatSlot||"Head", new ItemStack(hd.hat)); }catch(e){} }
 }
-function toLobby(p){
+function toLobby(p){ parkour.delete(p.name); if(bowRange.has(p.name)){ const bw2=bowRange.get(p.name); bowRange.delete(p.name); for(const s of bw2.stands){ try{ s.e.remove(); }catch(e){} } }
   inMatch.delete(p.name); inFFA.delete(p.name); ffaSince.delete(p.name); leaveQueue(p.name,false);
   try{ if(p.isDead) p.respawn(); }catch(e){}
   cmd(p,`tp @s ${LOBBY_SPOT.x} ${LOBBY_SPOT.y} ${LOBBY_SPOT.z}`);
@@ -449,6 +451,102 @@ async function podiumMenu(p){
   const mf=new MessageFormData().title("🎄 Monthly Podium").body(body).button1("Back").button2("Close");
   const mr=await mf.show(p); if(!mr.canceled&&mr.selection===0) rankingsMenu(p);
 }
+
+// ============ 🎄 Lobby Activities: Parkour + Bow Target Range + Hat Changer (no version bump) ============
+const parkour=new Map();   // name -> {cp, t0}
+const bowRange=new Map();  // name -> {score, hits, endTick, stands:[{e,pts}]}
+function equipHat(p,itemId,slot,label){
+  const d=loadData(p);
+  try{ p.getComponent("minecraft:equippable").setEquipment(slot, new ItemStack(itemId)); }catch(e){ tell(p,"§cCouldn't equip that hat here — lotion of Christmas headroom? Try again in the lobby (§7"+e.message+"§c)"); return; }
+  d.hat=itemId; d.hatSlot=slot; saveData(p,d);
+  tell(p,"§6🎩 Equipped: §f"+label+" §7— looking festive! Remove it any time in Cosmetics.");
+  snd(p,"note.bell");
+}
+function clearHat(p){
+  const d=loadData(p);
+  try{ p.getComponent("minecraft:equippable").setEquipment(d.hatSlot||"Head", undefined); }catch(e){}
+  d.hat=""; saveData(p,d); tell(p,"§7Hat removed."); snd(p,"note.harp");
+}
+async function activitiesMenu(p){
+  const d=loadData(p);
+  const best=d.parkBest?(" §7(best "+d.parkBest+"s)"):"";
+  const bowB=d.bowBest?(" §7(best "+d.bowBest+" pts)"):"";
+  const f=new ActionFormData().title(SNOW_HDR+"🎄 Lobby Activities")
+    .body("§fWarm up between matches — everything Christmas, everything optional.\n§7Parkour: reach the gold finish platform.\n§7Bow Range: 45 seconds — bullseye 3 pts, side targets 2 pts.")
+    .button("⛷ Parkour Course"+best, UI+"icon_parkour.png")
+    .button("🏹 Bow Target Range"+bowB, UI+"icon_bow.png")
+    .button("🎩 Hat Changer", UI+"icon_cosmetics.png");
+  const res=await f.show(p); if(!res || res.canceled || res.selection===undefined) return;
+  if(res.selection===0) startParkour(p);
+  else if(res.selection===1) startBow(p);
+  else cosmeticsMenu(p);
+}
+function startParkour(p){
+  snowPadPlayers.delete(p.name); lobbySongStop(p);
+  parkour.set(p.name,{cp:0,t0:system.currentTick});
+  safe(()=>p.runCommand(`tp @s ${PARKOUR_START.x} ${PARKOUR_START.y} ${PARKOUR_START.z}`));
+  safe(()=>{ const inv=p.getComponent("inventory").container; inv.clearAll(); inv.setItem(8,new ItemStack("sodium:forfeit")); });
+  tell(p,"§6⛷ Parkour! §fJump platform to platform to the §6gold finish§f. Fall = back to your last checkpoint. Use the §cLeave item§f to quit.");
+  snd(p,"note.bell");
+}
+function endParkour(p,finished){
+  const st=parkour.get(p.name); if(!st) return; parkour.delete(p.name);
+  if(finished){
+    const secs=Math.max(1,Math.round((system.currentTick-st.t0)/20));
+    const d=loadData(p); const isBest=!d.parkBest || secs<d.parkBest;
+    if(isBest){ d.parkBest=secs; saveData(p,d); safe(()=>p.runCommand("give @s minecraft:cookie 1")); safe(()=>p.runCommand("give @s minecraft:golden_carrot 1")); }
+    tell(p,"§6🏆 Parkour finish in §f"+secs+"s§6!"+(isBest?" §eNew best — cookie + golden carrot prize! 🍪":" §7(best "+d.parkBest+"s)"));
+    burst(p); snd(p,"random.levelup");
+  } else tell(p,"§7Parkour ended.");
+  toLobby(p);
+}
+function bowSpawnStands(p){
+  const out=[];
+  for(const [x,y,z,pts,label] of [[51,74,-2,3,"🎯 Bullseye §63pts"],[51,74,-7,2,"🎯 Target §62pts"],[51,74,3,2,"🎯 Target §62pts"]]){
+    try{ const e=world.getDimension("overworld").spawnEntity("minecraft:armor_stand",{x,y,z}); e.nameTag=label; out.push({e,pts,x,y,z,label}); }catch(err){}
+  }
+  return out;
+}
+function startBow(p){
+  snowPadPlayers.delete(p.name); lobbySongStop(p);
+  bowRange.set(p.name,{score:0,hits:0,endTick:system.currentTick+900,stands:bowSpawnStands(p)});
+  safe(()=>p.runCommand(`tp @s ${BOW_SPOT.x} ${BOW_SPOT.y} ${BOW_SPOT.z}`));
+  safe(()=>p.runCommand("give @s minecraft:bow 1")); safe(()=>p.runCommand("give @s minecraft:arrow 64"));
+  safe(()=>{ const inv=p.getComponent("inventory").container; inv.setItem(8,new ItemStack("sodium:forfeit")); });
+  tell(p,"§6🏹 Bow Target Range! §f45 seconds — hit the gold bullseye (§63 pts§f) or side targets (§62 pts§f). Aim east!");
+  snd(p,"note.bell");
+}
+function endBow(p,finished){
+  const st=bowRange.get(p.name); if(!st) return; bowRange.delete(p.name);
+  for(const s of st.stands){ try{ s.e.remove(); }catch(e){} }
+  if(finished){
+    const d=loadData(p); const isBest=!d.bowBest || st.score>d.bowBest;
+    if(isBest){ d.bowBest=st.score; saveData(p,d); }
+    tell(p,"§6🏹 Time! §fScore §6"+st.score+" pts §7("+st.hits+" hits)"+(isBest?" §e— new best!":" §7(best "+d.bowBest+" pts)")+(st.score>=27?" §6🎄 PERFECT RANGE! +cookie":""));
+    if(st.score>=27) safe(()=>p.runCommand("give @s minecraft:cookie 1"));
+    burst(p); snd(p,"random.levelup");
+  } else tell(p,"§7Bow range ended — score "+st.score+" pts.");
+  toLobby(p);
+}
+function tickParkourBow(){
+  const now=system.currentTick;
+  for(const p of world.getPlayers()){
+    const pk=parkour.get(p.name);
+    if(pk){
+      const L=p.location;
+      if(L.y<65){ const c=PARKOUR_STEPS[pk.cp]; safe(()=>p.runCommand(`tp @s ${c.x} ${c.y+1} ${c.z}`)); tell(p,"§7❄ Back to your checkpoint!"); continue; }
+      const nxt=PARKOUR_STEPS[pk.cp+1];
+      if(nxt && Math.abs(L.x-nxt.x)<=1.9 && Math.abs(L.z-nxt.z)<=1.9 && L.y>=nxt.y-1 && L.y<=nxt.y+3){
+        pk.cp++;
+        if(pk.cp>=PARKOUR_STEPS.length-1){ endParkour(p,true); continue; }
+        tell(p,"§a✔ Checkpoint "+pk.cp+" §7— keep going!"); snd(p,"note.pling");
+      }
+    }
+    const bw=bowRange.get(p.name);
+    if(bw && now>=bw.endTick){ endBow(p,true); }
+  }
+}
+
 async function profileMenu(p){
   const d=loadData(p);
   const lines=[SNOW_HDR+"§6👤 "+displayName(p)+" §7profile\n",
@@ -460,9 +558,11 @@ async function profileMenu(p){
   const pf=new ActionFormData().title("👤 Profile").body(lines.join("\n"));
   pf.button("🎨 Cosmetics (LT3+)", UI+"icon_layout.png");
   pf.button("🚫 Block Player", UI+"icon_ffa.png");
+  pf.button("🎄 Lobby Activities", UI+"icon_parkour.png");
   const mr=await pf.show(p); if(mr.canceled) return;
   if(mr.selection===0) cosmeticsMenu(p);
   if(mr.selection===1) blockMenu(p);
+  if(mr.selection===2) activitiesMenu(p);
 }
 async function cosmeticsMenu(p){
   const d=loadData(p);
@@ -475,6 +575,10 @@ async function cosmeticsMenu(p){
   f.button("Custom Kill Message", UI+"icon_tier.png");
   f.button(tierAtLeast(d,"HT3")?"🎅 Santa Hat — HT3+ (wearable!)":"🔒 🎅 Santa Hat — needs HT3+", UI+"icon_tier.png");
   f.button(tierAtLeast(d,"HT1")?"🎁 Present Backpack — HT1 (wearable!)":"🔒 🎁 Present Backpack — needs HT1", UI+"icon_tier.png");
+  f.button("⛄ Snow Cap Hat §7(LT3+)", UI+"icon_cosmetics.png");
+  f.button("🎄 Ornament Tree-Topper Hat §7(LT3+)", UI+"icon_cosmetics.png");
+  f.button("🎁 Gift Box Hat §7(HT2+)", UI+"icon_cosmetics.png");
+  f.button("🚫 Remove Hat", UI+"icon_cosmetics.png");
   const res=await f.show(p); if(res.canceled) return;
   const dd=loadData(p);
   if(res.selection<5&&!lt3){ tell(p,"§c🎨 That cosmetic needs §6LT3+§7. You're §f["+ot+"]§7 — keep winning!"); snd(p,"note.bass"); return; }
@@ -499,6 +603,15 @@ async function cosmeticsMenu(p){
     auras.forEach(a=>af.button(a[0], UI+"icon_ffa.png"));
     const ar=await af.show(p); if(ar.canceled) return;
     dd.aura=auras[ar.selection][1]; saveData(p,dd); tell(p,"Aura: "+dd.aura); return;
+  }
+  if(res.selection>=7&&res.selection<=10){
+    if(res.selection===10){ clearHat(p); return; }
+    const need=res.selection===9?"HT2":"LT3"; 
+    if(!tierAtLeast(loadData(p),need)){ tell(p,"§c🎩 The "+(res.selection===9?"Gift Box Hat":"hat")+" needs §6"+need+"+§c — you are §f["+overallTier(loadData(p))+"]§c."); snd(p,"note.bass"); return; }
+    if(res.selection===7) equipHat(p,"minecraft:snow_block","Head","⛄ Snow Cap");
+    else if(res.selection===8) equipHat(p,"sodium:ornament_block","Head","🎄 Ornament Tree-Topper");
+    else equipHat(p,"sodium:present_block","Head","🎁 Gift Box Hat");
+    return;
   }
   if(res.selection===5||res.selection===6){
     const wantTier=res.selection===5?"HT3":"HT1", item=res.selection===5?"sodium:santa_hat":"sodium:present", label=res.selection===5?"Santa Hat":"Present Backpack";
@@ -629,7 +742,7 @@ function handleItem(p,item){
     case "sodium:party": partyMenu(p); break;
     case "sodium:music": musicMenu(p); break;
     case "sodium:profile": profileMenu(p); break;
-    case "sodium:forfeit": if(inPvB.has(p.name)){ endPvB(p,"quit"); break; } if(inFFA.has(p.name)){ const d=loadData(p); const r=kitRec(d,inFFA.get(p.name)); r.l++; r.streak=0; d.losses++; d.deaths=(d.deaths||0)+1; saveData(p,d); tell(p,"§cLeft FFA."); toLobby(p); break; } forfeit(p); break;
+    case "sodium:forfeit": if(parkour.has(p.name)){ endParkour(p,false); break; } if(bowRange.has(p.name)){ endBow(p,false); break; } if(inPvB.has(p.name)){ endPvB(p,"quit"); break; } if(inFFA.has(p.name)){ const d=loadData(p); const r=kitRec(d,inFFA.get(p.name)); r.l++; r.streak=0; d.losses++; d.deaths=(d.deaths||0)+1; saveData(p,d); tell(p,"§cLeft FFA."); toLobby(p); break; } forfeit(p); break;
     case "sodium:queue_leave": leaveQueue(p.name); if(!inMatch.has(p.name)&&!inFFA.has(p.name)) giveLobbyHotbar(p); break;
     case "sodium:rematch": tell(p,"Rematch: rejoin a queue from the lobby hotbar — your kit layout is saved."); system.runTimeout(()=>toLobby(p),20); break;
     case "sodium:spectate_item": tell(p,"Spectating: roam in spectator-friendly adventure mode. Slot 9 (Forfeit) returns you to the lobby."); try{p.setGameMode(GameMode.adventure);}catch(e){} break;
@@ -764,12 +877,17 @@ world.afterEvents.entityDie.subscribe(e=>{
     if(p){ const d=loadData(p); d.kills=(d.kills||0)+1; const r=kitRec(d,s.kit); r.w++; saveData(p,d); burst(p); snd(p,"note.pling");
       tell(p,"\u2603 "+s.botName+" melted! "+pickMsg()+" Kills: "+s.kills+" \u2014 next wave incoming..."); }
     s.botId=null; system.runTimeout(()=>spawnPvBBot(p),40); return; } }
+  if(dead.typeId==="minecraft:armor_stand"){
+    for(const [nm,st] of bowRange){ const hit=st.stands.find(s=>s.e.id===dead.id); if(hit){ system.runTimeout(()=>{ try{ const ne=world.getDimension("overworld").spawnEntity("minecraft:armor_stand",{x:hit.x,y:hit.y,z:hit.z}); ne.nameTag=hit.label; hit.e=ne; }catch(err){} },15); break; } }
+    return;
+  }
   if(dead.typeId!=="minecraft:player") return;
   const killer=(e.damageSource && e.damageSource.damagingEntity && e.damageSource.damagingEntity.typeId==="minecraft:player")?e.damageSource.damagingEntity:null;
   playerDied(e.deadEntity, killer);
 });
 world.afterEvents.entityHurt.subscribe(e=>{
   try{ const src=e.damageSource&&e.damageSource.damagingEntity; const vic=e.hurtEntity;
+    if(vic&&vic.typeId==="minecraft:armor_stand"&&src&&src.typeId==="minecraft:player"){ const st=bowRange.get(src.name); if(st){ const hit=st.stands.find(s=>s.e.id===vic.id); if(hit){ st.score+=hit.pts; st.hits++; tell(src,"§6🎯 +"+hit.pts+" pts! §7Score "+st.score); snd(src,"note.pling"); return; } } }
     if(src&&src.typeId==="minecraft:player"&&vic&&vic.typeId==="minecraft:player"){
       const mid=inMatch.get(src.name); if(mid&&matches.has(mid)){ const m=matches.get(mid); const st=m.stats[src.name]; if(st){ st.dmg+=(e.damage||0); st.hits++; } }
     } }catch(err){}
@@ -783,13 +901,14 @@ world.beforeEvents.chatSend.subscribe(e=>{
   }
   // rank prefix in chat is handled by nameTag; camp protection: lobby players can't break/place (adventure mode set in toLobby)
 });
-world.afterEvents.playerLeave.subscribe(e=>{ const n=e.playerName; leaveQueue(n,false); frozen.delete(n); aiwfcNext.delete(n); musicOn.delete(n);
+world.afterEvents.playerLeave.subscribe(e=>{ const n=e.playerName; leaveQueue(n,false); frozen.delete(n); aiwfcNext.delete(n); musicOn.delete(n); parkour.delete(n); if(bowRange.has(n)){ const bw3=bowRange.get(n); bowRange.delete(n); for(const s2 of bw3.stands){ try{ s2.e.remove(); }catch(err){} } }
   if(inFFA.has(n)){ inFFA.delete(n); ffaSince.delete(n); }
   const id=inMatch.get(n); if(id && matches.has(id)){ const m=matches.get(id); const ti=m.teams.findIndex(t=>t.includes(n)); endMatch(m,1-ti,"(left)"); }
 });
 
 // ---------- per-second tick: matchmaking, freeze, FFA border, scoreboards ----------
 let _xmasFired="";
+system.runInterval(()=>{ tickParkourBow(); },10);
 system.runInterval(()=>{
   tick+=20;
   tryMatchmake();
@@ -847,6 +966,14 @@ system.runInterval(() => {
       buildLobby();
       for (const a of ARENAS) buildArena(a);
       world.setDynamicProperty("sp_built", "1");
+    }
+    if(!world.getDynamicProperty("sp_addons_v2")){
+      try{ buildLobbyAddons(); }catch(e){}
+      try{ const dim2=world.getDimension("overworld");
+        const g1=dim2.spawnEntity("minecraft:snow_golem",{x:-43,y:73,z:-13}); g1.nameTag="⛷ Parkour — jump to the gold!";
+        const g2=dim2.spawnEntity("minecraft:snow_golem",{x:38,y:73,z:4}); g2.nameTag="🏹 Bow Range — aim east!";
+      }catch(e){}
+      world.setDynamicProperty("sp_addons_v2","1");
     }
     if(!world.getDynamicProperty("sp_npcs")){
       world.setDynamicProperty("sp_npcs","1");
