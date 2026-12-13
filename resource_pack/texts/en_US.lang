@@ -27,6 +27,7 @@ tile.sodium:icicle_block.name=Icicle Block
 tile.sodium:lamppost.name=Lamppost
 tile.sodium:market_stall_trim.name=Market Stall Trim
 tile.sodium:holiday_light.name=Holiday Light
+tile.sodium:candy_block.name=Candy Block
 gui.pause.button.resume=Keep Having fun on SodiumPvP
 options.pause.resume=Keep Having fun on SodiumPvP
 menu.resume.game=Keep Having fun on SodiumPvP
