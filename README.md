@@ -71,3 +71,4 @@ This was built and syntax-validated in a workspace (no Minecraft client). First 
 - 👥 **Party item** (hotbar slot 6): create/invite/accept, queue with party · 🎵 **Lobby Music item** (slot 8) + Settings toggle
 - 🚫 **Block Player** (in Profile) · ❄ **Match Recap Card** after every duel (kills/damage/hits/time)
 - ⛄ **Build-the-Snowman** host NPC + 🎄 **Monthly Podium** NPCs at spawn (most wins this month) · 🎅 **Christmas Day Midnight Event**
+- 🎄 **All I Want For Christmas Is You** plays from the 🎵 Music item and during the Christmas Day Midnight Event
