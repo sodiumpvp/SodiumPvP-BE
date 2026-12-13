@@ -100,7 +100,7 @@ function giveLobbyHotbar(p){
   const inv=p.getComponent("inventory").container; inv.clearAll();
   const eq=p.getComponent("equippable");
   for(const s of ["Head","Chest","Legs","Feet"]) safe(()=>eq.setEquipment(s, undefined));
-  const items=["sodium:unranked_duels","sodium:ranked_duels","sodium:ffa","sodium:pvb","sodium:rankings","sodium:filler_pane","sodium:settings_menu","sodium:filler_pane","sodium:edit_kit_layouts"];
+  const items=["sodium:unranked_duels","sodium:ranked_duels","sodium:ffa","sodium:filler_pane","sodium:rankings","sodium:filler_pane","sodium:settings_menu","sodium:filler_pane","sodium:edit_kit_layouts"];
   items.forEach((id,i)=>{ try{ inv.setItem(i,new ItemStack(id)); }catch(e){} });
   cmd(p,"clear @s minecraft:bow"); // n/a harmless
 }
@@ -291,9 +291,11 @@ const UI="textures/ui/sodium/"; const SNOW_HDR="§f❄═══ 🍬 §6§lSODIU
 async function duelMenu(p,mode){
   const f=new ActionFormData().title(mode==="Ranked"?"🏆 Ranked Duels":"❄ Unranked Duels")
     .body(SNOW_HDR+(mode==="Ranked"?"§6🏆 Ranked Queue §7— McTier kits only. Wins move your per-kit tier (LT5 → HT1).":"§b❄ Unranked Duels §7— practice any McTier kit, no tier loss.")+"\n§7Pick a kit below — your record loads with it:");
+  if(mode!=="Ranked") f.button("❄ PvB Practice\n§7Player vs Bots — pick a difficulty →", UI+"icon_kits.png");
   for(const k of KIT_NAMES){ const d=loadData(p),r=kitRec(d,k); f.button(`${k}\n§7${r.w}W ${r.l}L · ${tierForPoints(pointsOf(d,k))}`, UI+(mode==="Ranked"?"icon_ranked.png":"icon_unranked.png")); }
   const res=await f.show(p); if(res.canceled) return;
-  const kit=KIT_NAMES[res.selection];
+  if(mode!=="Ranked"&&res.selection===0){ pvbMenu(p); return; }
+  const kit=KIT_NAMES[res.selection-(mode!=="Ranked"?1:0)];
   const tf=new ActionFormData().title(kit).body(SNOW_HDR+"§7Choose team size:");
   ["1v1","2v2","3v3"].forEach(s=>tf.button(s, UI+"icon_ffa.png"));
   const tr=await tf.show(p); if(tr.canceled) return;
@@ -353,7 +355,6 @@ function handleItem(p,item){
     case "sodium:unranked_duels": duelMenu(p,"Unranked"); break;
     case "sodium:ranked_duels": duelMenu(p,"Ranked"); break;
     case "sodium:ffa": ffaMenu(p); break;
-    case "sodium:pvb": pvbMenu(p); break;
     case "sodium:rankings": rankingsMenu(p); break;
     case "sodium:settings_menu": settingsMenu(p); break;
     case "sodium:edit_kit_layouts": layoutMenu(p); break;
