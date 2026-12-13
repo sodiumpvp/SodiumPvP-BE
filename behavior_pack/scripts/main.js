@@ -211,29 +211,30 @@ function joinFFA(p,kit){
   tell(p,`§aFFA joined: §f${kit} §7— last one standing wins points. Use Forfeit (slot 9) to leave.`);
 }
 
+const UI="textures/ui/sodium/"; // custom Christmas UI textures (RP textures/ui/sodium)
 // ---------- menus (hotbar item use) ----------
 async function duelMenu(p,mode){
   const f=new ActionFormData().title(mode==="Ranked"?"🏆 Ranked Duels":"❄ Unranked Duels")
     .body(mode==="Ranked"?"Ranked Queue — McTier kits only. Wins move your per-kit tier (LT5 → HT1).":"Unranked Duels — practice any McTier kit, no tier loss.");
-  for(const k of KIT_NAMES){ const d=loadData(p),r=kitRec(d,k); f.button(`${k}\n§7${r.w}W ${r.l}L · ${tierForPoints(pointsOf(d,k))}`); }
+  for(const k of KIT_NAMES){ const d=loadData(p),r=kitRec(d,k); f.button(`${k}\n§7${r.w}W ${r.l}L · ${tierForPoints(pointsOf(d,k))}`, UI+(mode==="Ranked"?"icon_ranked.png":"icon_unranked.png")); }
   const res=await f.show(p); if(res.canceled) return;
   const kit=KIT_NAMES[res.selection];
   const tf=new ActionFormData().title(kit).body("Choose team size:");
-  ["1v1","2v2","3v3"].forEach(s=>tf.button(s));
+  ["1v1","2v2","3v3"].forEach(s=>tf.button(s, UI+"icon_ffa.png"));
   const tr=await tf.show(p); if(tr.canceled) return;
   joinQueue(p,mode,kit,[1,2,3][tr.selection]);
 }
 async function ffaMenu(p){
   const f=new ActionFormData().title("⚔ FFA").body("Drop into the North Pole FFA arena with a kit. Kills earn points; dying costs you. Battle Royale border shrinks over time.");
-  for(const k of KIT_NAMES) f.button(k);
+  for(const k of KIT_NAMES) f.button("⚔ "+k, UI+"icon_ffa.png");
   const res=await f.show(p); if(res.canceled) return;
   joinFFA(p,KIT_NAMES[res.selection]);
 }
 async function rankingsMenu(p){
   const all=allPlayersData();
   const f=new ActionFormData().title("📊 Rankings").body("§6❄ SodiumPvP §7— per-kit McTier leaderboards. Pick a kit:");
-  f.button("🏅 Overall");
-  for(const k of KIT_NAMES) f.button(k);
+  f.button("🏅 Overall", UI+"icon_tier.png");
+  for(const k of KIT_NAMES) f.button(k, UI+"icon_rankings.png");
   const res=await f.show(p); if(res.canceled) return;
   const kit=res.selection===0?null:KIT_NAMES[res.selection-1];
   const rows=all.map(({name,data})=>({name,data,pts:kit?pointsOf(data,kit):overallPoints(data),
@@ -261,12 +262,12 @@ async function settingsMenu(p){
 const LAYOUTS=[["default","Weapon first (preset)"],["consumables","Consumables first"],["pearl","Pearl first"],["pots","Pots first"]];
 async function layoutMenu(p){
   const f=new ActionFormData().title("🎒 Edit Kit Layouts").body("Saved loadout = how your kit is organized. Items never change — only slots.");
-  for(const k of KIT_NAMES) f.button(k);
+  for(const k of KIT_NAMES) f.button(k, UI+"icon_kits.png");
   const res=await f.show(p); if(res.canceled) return;
   const kit=KIT_NAMES[res.selection];
   const d=loadData(p);
   const lf=new ActionFormData().title(kit+" layout").body("Current: "+(d.layouts[kit]||"default"));
-  LAYOUTS.forEach(l=>lf.button(l[1]));
+  LAYOUTS.forEach(l=>lf.button(l[1], UI+"icon_layout.png"));
   const lr=await lf.show(p); if(lr.canceled) return;
   d.layouts[kit]=LAYOUTS[lr.selection][0]; saveData(p,d);
   tell(p,`Layout for ${kit} set to "${LAYOUTS[lr.selection][1]}". Applies next match.`);
@@ -328,7 +329,7 @@ async function adminMenu(p){
   const f=new ActionFormData().title("🛡 Sodium Admin")
     .body("Customize EVERYTHING: lobby & arenas, ranks, freeze, broadcast, anti-cheat, scoreboard, queue control.");
   ["🏗 Build / Rebuild Lobby","⚔ Build / Rebuild Arenas","❄ Freeze / Unfreeze player","🏆 Set player tier (kit)","🔄 Reset player stats","📢 Broadcast message","🛡 Anti-cheat lite toggles","📊 Scoreboard lines on/off","🧹 Clear all queues","🏅 Add admin (by name)","📋 Server status"]
-    .forEach(b=>f.button(b));
+    .forEach((b,i)=>f.button(b, UI+["icon_build.png","icon_build.png","icon_freeze.png","icon_tier.png","icon_rematch.png","icon_broadcast.png","icon_admin.png","icon_rankings.png","icon_clear.png","icon_admin.png","icon_status.png"][i]));
   const res=await f.show(p); if(res.canceled) return;
   const pick=res.selection;
   if(pick===0){ buildLobby(); tell(p,"Lobby building… (finished in a few seconds)"); }

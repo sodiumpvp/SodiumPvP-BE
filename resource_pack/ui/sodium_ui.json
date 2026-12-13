@@ -1,0 +1,19 @@
+{
+  "namespace": "sodium_ui",
+  "sodium_panel": {
+    "type": "image",
+    "texture": "textures/ui/sodium/panel_christmas.png",
+    "size": [ "100%", "100%" ]
+  },
+  "sodium_logo": {
+    "type": "image",
+    "texture": "textures/ui/sodium/logo_gingerbread.png",
+    "size": [ 128, 128 ]
+  },
+  "sodium_button_default@common.button": {
+    "default_texture": "textures/ui/sodium/button_default.png",
+    "hover_texture": "textures/ui/sodium/button_hover.png",
+    "pressed_texture": "textures/ui/sodium/button_pressed.png",
+    "size": [ 180, 32 ]
+  }
+}
