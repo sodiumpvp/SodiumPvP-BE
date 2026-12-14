@@ -697,7 +697,7 @@ async function cosmeticsMenu(p){
     if(!tierAtLeast(dd2,wantTier)){ tell(p,"§c🔒 "+label+" needs overall §6"+wantTier+"§7. You're §f["+overallTier(dd2)+"]§7."); snd(p,"note.bass"); return; }
     cmd(p,"give @s "+item+" 1"); tell(p,"§6🎁 "+label+" earned! §7Drag it onto your head/chest armour slot to wear it."); snd(p,"random.levelup"); return;
   }
-  const mf=new ModalFormData().title("Custom Kill Message").textField("Shown when you get a kill (e.g. ☃ Frostbitten!)", dd.killMsg||"");
+  const mf=new ModalFormData().title("Custom Kill Message").textField("Shown when you get a kill (e.g. ☃ Frostbitten!)", "Type your kill message...", {defaultValue:dd.killMsg||""});
   const mr=await mf.show(p); if(mr.canceled) return;
   dd.killMsg=String(mr.formValues[0]||"").slice(0,80); saveData(p,dd); tell(p,"Kill message saved: "+(dd.killMsg||"(default)"));
 }
@@ -783,12 +783,12 @@ async function musicMenu(p){
 async function settingsMenu(p){
   const d=loadData(p), s=d.settings;
   const f=new ModalFormData().title("❄⚙ SodiumPvP · Settings")
-    .toggle("Scoreboard sidebar", !!s.sidebar)
-    .toggle("Title announcements", !!s.titles)
-    .toggle("Snow particles & effects", !!s.particles)
-    .toggle("Hit/kill sounds", !!s.sounds)
-    .toggle("Lobby music", musicOn.has(p.name))
-    .toggle("Auto-requeue after match", !!s.autoRequeue);
+    .toggle("Scoreboard sidebar", {defaultValue:!!s.sidebar})
+    .toggle("Title announcements", {defaultValue:!!s.titles})
+    .toggle("Snow particles & effects", {defaultValue:!!s.particles})
+    .toggle("Hit/kill sounds", {defaultValue:!!s.sounds})
+    .toggle("Lobby music", {defaultValue:musicOn.has(p.name)})
+    .toggle("Auto-requeue after match", {defaultValue:!!s.autoRequeue});
   const res=await f.show(p); if(res.canceled) return;
   if(res.formValues[4]) musicOn.add(p.name); else musicOn.delete(p.name);
   d.settings={sidebar:res.formValues[0],titles:res.formValues[1],particles:res.formValues[2],sounds:res.formValues[3],music:res.formValues[4],autoRequeue:res.formValues[5]};
@@ -807,7 +807,7 @@ async function layoutMenu(p){
   d.layouts[kit]=LAYOUTS[lr.selection][0]; saveData(p,d);
   tell(p,`Layout for ${kit} set to "${LAYOUTS[lr.selection][1]}". Applies next match.`);
 }
-function menuFail(p,id,err){ console.warn("[SodiumPvP-BE] menu error "+id+": "+(err&&err.message||err)); tell(p,"§cThat menu failed to open — error logged to Content Log."); }
+function menuFail(p,id,err){ const m=String((err&&err.message)||err||"unknown error"); console.warn("[SodiumPvP-BE] menu error "+id+": "+m); tell(p,"§cThat menu failed to open. §7("+m.slice(0,140)+")"); }
 function handleItem(p,item){
   const id=item.typeId;
   try{ handleItemInner(p,id); }catch(err){ menuFail(p,id,err); }
@@ -849,7 +849,7 @@ let _sbPrev=[], _sbKey="";
 let _holoKey="";
 function updateHoloBoard(){
  try{
-  if(!world.getDynamicProperty("sp_panels_v2")) return;
+  if(!world.getDynamicProperty("sp_panels_v3")) return;
   let qn=0; queues.forEach(q=>qn+=q.length);
   const linesH=[
    "§fOnline §7- §a"+world.getPlayers().length,
@@ -911,7 +911,7 @@ try{
       }, (origin)=>{
         const p=origin && origin.sourceEntity;
         if(p && p.typeId==="minecraft:player"){
-          if(isAdmin(p)){ tell(p,"§fOpening §6Sodium Admin§f..."); adminMenu(p).catch(e=>menuFail(p,"sodium:admin",e)); return { status: 0, message: "Opening SodiumPvP Admin..." }; }
+          if(isAdmin(p)){ tell(p,"§fOpening §6Sodium Admin§f..."); system.runTimeout(()=>{ adminMenu(p).catch(e=>menuFail(p,"sodium:admin",e)); },1); return { status: 0, message: "Opening SodiumPvP Admin..." }; }
           tell(p,"§c§lStaff only.§r §7Make yourself §fOperator§7 (host: Settings → Players → your name → Operator) or add the §fsodium_admin§7 tag, then try again.");
           return { status: 1, message: "Staff only — you need Operator or the sodium_admin tag." };
         }
@@ -969,8 +969,8 @@ async function adminMenu(p){
   }
   else if(pick===6){
     const mf=new ModalFormData().title("❄ SodiumPvP · Anti-cheat lite")
-      .toggle("Reach check", !!cfg.ac_reach).toggle("Pearl-spam check", !!cfg.ac_pearl)
-      .toggle("Kill-aura suspect log", !!cfg.ac_aura).toggle("Auto-freeze on flag", !!cfg.ac_freeze);
+      .toggle("Reach check", {defaultValue:!!cfg.ac_reach}).toggle("Pearl-spam check", {defaultValue:!!cfg.ac_pearl})
+      .toggle("Kill-aura suspect log", {defaultValue:!!cfg.ac_aura}).toggle("Auto-freeze on flag", {defaultValue:!!cfg.ac_freeze});
     const mr=await mf.show(p); if(mr.canceled) return;
     cfg.ac_reach=mr.formValues[0]; cfg.ac_pearl=mr.formValues[1]; cfg.ac_aura=mr.formValues[2]; cfg.ac_freeze=mr.formValues[3];
     saveConfig(cfg); tell(p,"Anti-cheat settings saved. Flags are logged to staff chat.");
@@ -1009,7 +1009,7 @@ world.afterEvents.playerInteractWithEntity.subscribe(e=>{
     const p=e.player; if(!p) return;
     snd(p,"note.pling",1,1.4);
     if(key==="admin"){
-      if(isAdmin(p)){ p.sendMessage(PREFIX+"§fOpening §lSodium Admin§r§f..."); adminMenu(p).catch(err=>menuFail(p,"sodium:admin",err)); }
+      if(isAdmin(p)){ p.sendMessage(PREFIX+"§fOpening §lSodium Admin§r§f..."); system.runTimeout(()=>{ adminMenu(p).catch(err=>menuFail(p,"sodium:admin",err)); },1); }
       else p.sendMessage(PREFIX+"§cThat panel is staff only.");
       return;
     }
@@ -1058,7 +1058,7 @@ world.beforeEvents.chatSend.subscribe(e=>{
     const od=loadData(other); if((od.blocked||[]).includes(sender.name)){ e.cancel=true; tell(sender,"§cYour message was blocked — "+other.name+" has blocked you."); return; } } }catch(err){}
   const msg=(e.message||"").trim();
   if(msg===" !sodium"||msg==="!sodium"||msg.toLowerCase()==="/sodium"||msg.toLowerCase()==="!sodium"||msg.toLowerCase()==="/sodium:admin"){ // fallback if the registry command is unavailable
-    e.cancel=true; adminMenu(e.sender).catch(e2=>menuFail(e.sender,"sodium:admin",e2));
+    e.cancel=true; system.runTimeout(()=>{ adminMenu(e.sender).catch(e2=>menuFail(e.sender,"sodium:admin",e2)); },1);
   }
   // rank prefix in chat is handled by nameTag; camp protection: lobby players can't break/place (adventure mode set in toLobby)
 });
@@ -1137,9 +1137,9 @@ function spBuildNow(){
       }catch(e){}
       world.setDynamicProperty("sp_addons_v2","1");
     }
-    if(!world.getDynamicProperty("sp_panels_v2")){
+    if(!world.getDynamicProperty("sp_panels_v3")){
       try{ buildUiPanels(); }catch(e){}
-      world.setDynamicProperty("sp_panels_v2","1");
+      world.setDynamicProperty("sp_panels_v3","1");
       world.setDynamicProperty("sp_panels_v1","1");
     }
     if(!world.getDynamicProperty("sp_npcs")){

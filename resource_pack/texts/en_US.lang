@@ -55,3 +55,4 @@ entity.sodium:ui_panel_admin.name=SodiumPvP Menu
 entity.sodium:ui_panel_scoreboard.name=SodiumPvP Scoreboard
 entity.sodium:ui_panel_scoreboard2.name=SodiumPvP Scoreboard
 entity.sodium:holo_text.name=SodiumPvP
+action.interact.sodium_panel=Open SodiumPvP Menu

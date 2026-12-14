@@ -36,7 +36,25 @@
    },
    "minecraft:nameable": {
     "always_when": true
+   },
+   "minecraft:collision_box": {
+    "width": 6.0,
+    "height": 4.5
+   },
+   "minecraft:interact": {
+    "interactions": [
+     {
+      "interact_text": "action.interact.sodium_panel",
+      "on_interact": {
+       "event": "sodium:panel_open",
+       "target": "self"
+      }
+     }
+    ]
    }
+  },
+  "events": {
+   "sodium:panel_open": {}
   }
  }
 }
