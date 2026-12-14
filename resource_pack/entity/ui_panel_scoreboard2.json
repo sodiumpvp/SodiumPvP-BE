@@ -7,7 +7,7 @@
     "default": "entity_alphatest"
    },
    "textures": {
-    "default": "textures/entity/ui_panel_scoreboard2"
+    "default": "textures/entity/ui_scoreboard_panel2"
    },
    "geometry": {
     "default": "geometry.sodium_ui_panel"
